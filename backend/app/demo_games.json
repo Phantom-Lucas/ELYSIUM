@@ -1,0 +1,198 @@
+[
+  {
+    "app_id": 105600,
+    "name": "泰拉瑞亚",
+    "hours": 59.7,
+    "tags": "探索 / 建造 / 冒险",
+    "owned": true
+  },
+  {
+    "app_id": 646570,
+    "name": "杀戮尖塔",
+    "hours": 47.8,
+    "tags": "策略 / 卡牌 / 单人",
+    "owned": true
+  },
+  {
+    "app_id": 570940,
+    "name": "黑暗之魂 重制版",
+    "hours": 42.6,
+    "tags": "动作 / 角色扮演",
+    "owned": true
+  },
+  {
+    "app_id": 413150,
+    "name": "星露谷物语",
+    "hours": 36.5,
+    "tags": "种田 / 生活 / 合作",
+    "owned": true
+  },
+  {
+    "app_id": 367520,
+    "name": "空洞骑士",
+    "hours": 31.2,
+    "tags": "探索 / 动作 / 平台",
+    "owned": true
+  },
+  {
+    "app_id": 1245620,
+    "name": "艾尔登法环",
+    "hours": 29.3,
+    "tags": "开放世界 / 动作",
+    "owned": true
+  },
+  {
+    "app_id": 1145360,
+    "name": "Hades",
+    "hours": 24.8,
+    "tags": "动作 / 肉鸽",
+    "owned": true
+  },
+  {
+    "app_id": 1172470,
+    "name": "Apex Legends",
+    "hours": 23.9,
+    "tags": "竞技 / 合作",
+    "owned": true
+  },
+  {
+    "app_id": 264710,
+    "name": "深海迷航",
+    "hours": 22.6,
+    "tags": "探索 / 生存",
+    "owned": true
+  },
+  {
+    "app_id": 892970,
+    "name": "英灵神殿",
+    "hours": 21.4,
+    "tags": "生存 / 建造 / 合作",
+    "owned": true
+  },
+  {
+    "app_id": 620,
+    "name": "传送门 2",
+    "hours": 20.1,
+    "tags": "解谜 / 合作",
+    "owned": true
+  },
+  {
+    "app_id": 394360,
+    "name": "钢铁雄心 IV",
+    "hours": 19.5,
+    "tags": "策略 / 模拟",
+    "owned": true
+  },
+  {
+    "app_id": 504230,
+    "name": "蔚蓝",
+    "hours": 18.4,
+    "tags": "平台 / 挑战",
+    "owned": true
+  },
+  {
+    "app_id": 945360,
+    "name": "Among Us",
+    "hours": 17.3,
+    "tags": "合作 / 社交",
+    "owned": true
+  },
+  {
+    "app_id": 960090,
+    "name": "气球塔防 6",
+    "hours": 16.1,
+    "tags": "策略 / 塔防",
+    "owned": true
+  },
+  {
+    "app_id": 548430,
+    "name": "深岩银河",
+    "hours": 15.9,
+    "tags": "合作 / 探索",
+    "owned": true
+  },
+  {
+    "app_id": 1091500,
+    "name": "赛博朋克 2077",
+    "hours": 14.8,
+    "tags": "剧情 / 开放世界",
+    "owned": true
+  },
+  {
+    "app_id": 1086940,
+    "name": "博德之门 3",
+    "hours": 13.7,
+    "tags": "角色扮演 / 策略",
+    "owned": true
+  },
+  {
+    "app_id": 252490,
+    "name": "Rust",
+    "hours": 12.4,
+    "tags": "生存 / 建造",
+    "owned": true
+  },
+  {
+    "app_id": 440,
+    "name": "军团要塞 2",
+    "hours": 10.5,
+    "tags": "动作 / 合作",
+    "owned": true
+  },
+  {
+    "app_id": 1057090,
+    "name": "奥日与萤火意志",
+    "hours": 9.8,
+    "tags": "探索 / 平台",
+    "owned": true
+  },
+  {
+    "app_id": 268910,
+    "name": "茶杯头",
+    "hours": 8.4,
+    "tags": "平台 / 挑战",
+    "owned": true
+  },
+  {
+    "app_id": 391540,
+    "name": "传说之下",
+    "hours": 7.2,
+    "tags": "剧情 / 角色扮演",
+    "owned": true
+  },
+  {
+    "app_id": 4000,
+    "name": "Garry’s Mod",
+    "hours": null,
+    "tags": "沙盒 / 创造",
+    "owned": true
+  },
+  {
+    "app_id": 1203620,
+    "name": "雾锁王国",
+    "hours": 0,
+    "tags": "建造 / 探索 / 生存",
+    "owned": false
+  },
+  {
+    "app_id": 1943950,
+    "name": "密室逃脱",
+    "hours": 0,
+    "tags": "探索 / 合作",
+    "owned": false
+  },
+  {
+    "app_id": 250900,
+    "name": "以撒的结合 重生",
+    "hours": 0,
+    "tags": "动作 / 肉鸽",
+    "owned": false
+  },
+  {
+    "app_id": 582010,
+    "name": "怪物猎人 世界",
+    "hours": 0,
+    "tags": "动作 / 合作",
+    "owned": false
+  }
+]

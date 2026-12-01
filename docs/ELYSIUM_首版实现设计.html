@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>ELYSIUM 首版实现设计</title>
+  <style>
+    html {
+      line-height: 1.5;
+      font-family: Georgia, serif;
+      font-size: 20px;
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      word-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 1em;
+      }
+    }
+    @media print {
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, 'Lucida Console', Consolas, monospace;
+      font-size: 85%;
+      margin: 0;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    span.underline{text-decoration: underline;}
+    div.column{display: inline-block; vertical-align: top; width: 50%;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    ul.task-list{list-style: none;}
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <!--[if lt IE 9]>
+    <script src="//cdnjs.cloudflare.com/ajax/libs/html5shiv/3.7.3/html5shiv-printshiv.min.js"></script>
+  <![endif]-->
+<style>
+:root{color-scheme:light;--ink:#22303d;--muted:#637385;--accent:#285b54;--border:#dce4e9}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f3f5f7;color:var(--ink);font-family:"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:15px;line-height:1.85}
+body>header,body>nav,body>main{max-width:1120px;margin-left:auto;margin-right:auto;background:white;padding:24px 56px}
+body>header{margin-top:32px;border-radius:14px 14px 0 0;padding-top:38px;padding-bottom:4px}
+header .title{display:none}h1{font-size:34px;line-height:1.35;letter-spacing:.02em;color:#163d39;margin:12px 0 24px}h2{font-size:25px;line-height:1.4;margin:48px 0 20px;color:#204f48;scroll-margin-top:24px}h3{font-size:19px;margin:30px 0 12px;scroll-margin-top:24px}
+body>nav{padding-top:18px;padding-bottom:24px;border-bottom:1px solid var(--border)}nav:before{content:"文档目录";display:block;font-weight:600;font-size:18px;color:var(--accent);margin-bottom:10px}nav>ul{columns:2;column-gap:40px;margin:0;padding-left:20px}nav li{break-inside:avoid;font-size:14px;line-height:1.8;margin:3px 0}nav ul ul{display:none}a{color:#236e65;text-decoration:none;overflow-wrap:anywhere}a:hover{text-decoration:underline}
+main{padding-bottom:64px!important;margin-bottom:40px!important;border-radius:0 0 14px 14px}p{margin:14px 0}strong{font-weight:650}code{font-family:Consolas,"Cascadia Code",monospace;font-size:.9em;background:#edf2f5;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}pre{background:#f5f8fa;border:1px solid var(--border);border-radius:8px;padding:18px 20px;overflow-x:auto;line-height:1.65}pre code{padding:0;background:none;font-size:13px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin:22px 0;font-size:13px;line-height:1.7}th,td{text-align:left;vertical-align:top;padding:11px 12px;border:1px solid var(--border);overflow-wrap:anywhere}th{background:#eaf2ef;font-weight:650;color:#204f48}tbody tr:nth-child(even){background:#fafbfc}td p{margin:3px 0}td:first-child{font-weight:550}table col{width:auto!important}ul,ol{padding-left:24px}li{margin:6px 0}.diagram{margin:26px 0;padding:14px;border:1px solid var(--border);border-radius:10px;background:#fff;overflow-x:auto}.diagram svg{display:block;width:100%;min-width:640px;height:auto}.diagram figcaption{text-align:center;color:var(--muted);font-size:13px;margin-top:8px}blockquote{border-left:3px solid #87a89d;margin-left:0;padding-left:18px;color:var(--muted)}.document-footer{color:var(--muted);font-size:12px;margin-top:48px}
+@media(max-width:760px){body>header,body>nav,body>main{padding:20px 18px;max-width:100%}body>header{margin-top:0;border-radius:0}h1{font-size:28px}h2{font-size:22px}nav>ul{columns:1}table{font-size:12px}th,td{padding:8px 6px}.diagram{padding:5px}.diagram svg{min-width:620px}}
+@media print{body{background:#fff;font-size:10pt}body>header,body>nav,body>main{margin:0!important;padding:0!important;max-width:none}nav{display:none}h1{font-size:24pt}h2{font-size:17pt;break-after:avoid}h3{font-size:13pt;break-after:avoid}table{font-size:8pt;table-layout:auto}tr,figure,pre{break-inside:avoid}a{color:inherit}body>header{display:none}.diagram svg{min-width:0}}
+</style>
+</head>
+<body>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#elysium-首版实现设计">ELYSIUM 首版实现设计</a>
+<ul>
+<li><a href="#需求依据与实施边界">1 需求依据与实施边界</a></li>
+<li><a href="#总体架构">2 总体架构</a></li>
+<li><a href="#模块职责与数据归属">3 模块职责与数据归属</a></li>
+<li><a href="#核心数据设计">4 核心数据设计</a></li>
+<li><a href="#steam-真实关联与导入">5 Steam 真实关联与导入</a></li>
+<li><a href="#对外-api-设计">6 对外 API 设计</a></li>
+<li><a href="#三个预留模块的契约">7 三个预留模块的契约</a></li>
+<li><a href="#会话与请求执行">8 会话与请求执行</a></li>
+<li><a href="#推荐批次与建议队列">9 推荐批次与建议队列</a></li>
+<li><a href="#前端页面与交互">10 前端页面与交互</a></li>
+<li><a href="#账户安全与隐私">11 账户安全与隐私</a></li>
+<li><a href="#配置与部署">12 配置与部署</a></li>
+<li><a href="#验证与验收">13 验证与验收</a></li>
+<li><a href="#实施顺序与交付">14 实施顺序与交付</a></li>
+</ul></li>
+</ul>
+</nav>
+<main>
+
+<h1 id="elysium-首版实现设计">ELYSIUM 首版实现设计</h1>
+<p>版本 1.0<br />
+日期 2026 年 11 月 27 日<br />
+阶段 开发前设计</p>
+<p>ELYSIUM 首版交付可独立使用的账户、个人游戏库、真实 Steam 关联与导入、聊天基础设施及建议队列。画像管理、推荐 Agent 和攻略 Agent 通过明确的契约接入；它们的内部业务与算法由后续实现提供。前端沿用阶段二原型的布局与主要操作，将示例交互逐步替换为真实业务接口。</p>
+<p>Steam 提供真实模式和独立示例模式。真实模式不会在调用失败后自动切换到示例数据。用户未配置外部服务时，仍可登录、手动维护游戏库并查看明确的接入状态。</p>
+<h2 id="需求依据与实施边界">1 需求依据与实施边界</h2>
+<h3 id="需求优先级">需求优先级</h3>
+<p>需求按以下顺序解释：用户在本次讨论中确认的范围、<code>code/ref</code> 内的阶段二设计文档、同目录的 SRS 中未被阶段二替换的要求。上一级目录的其他版本不参与本次实现。</p>
+<ul>
+<li><a href="../ref/ELYSIUM_阶段二系统设计文档.html">阶段二系统设计文档</a>规定当前功能、原型方向及架构。</li>
+<li><a href="../ref/ELYSIUM_SRS.docx">软件需求规格说明书</a>补充访问控制、失败恢复、数据保留及性能基线。</li>
+<li><code>ref</code> 内的提案演示材料只用于理解项目背景；与阶段二范围冲突时，以阶段二为准。</li>
+</ul>
+<p>最近消息窗口采用阶段二要求的<strong>最多 10 条用户和助手消息</strong>。愿望单、价格监控、价格提醒和预算购买建议均延期。</p>
+<h3 id="本次实现范围">本次实现范围</h3>
+<table>
+<thead>
+<tr class="header">
+<th>领域</th>
+<th>本次实现</th>
+<th>预留部分</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>账户</td>
+<td>注册、登录、退出、服务端会话、账户设置、数据归属校验</td>
+<td>邮件验证、找回密码不作为当前核心流程</td>
+</tr>
+<tr class="even">
+<td>游戏库</td>
+<td>补录、编辑展示资料、搜索、筛选、排序、归档、拥有状态、游戏详情</td>
+<td>不在游戏库中另建个人进度或偏好存储</td>
+</tr>
+<tr class="odd">
+<td>Steam</td>
+<td>OpenID 身份关联、解除关联、真实导入、稳定标识合并、导入结果与最近成功时间</td>
+<td>成就、存档读取、多平台自动同步</td>
+</tr>
+<tr class="even">
+<td>游戏资料</td>
+<td>平台字段、来源、时间和可用状态；补充资料的数据契约及展示能力</td>
+<td>AI 自动补充玩法、适用时段等内容的生成逻辑</td>
+</tr>
+<tr class="odd">
+<td>会话与任务</td>
+<td>推荐和攻略独立会话、消息、任务状态、请求编号、取消、重试、状态事件</td>
+<td>Agent 内部检查点、检索和生成流程</td>
+</tr>
+<tr class="even">
+<td>建议队列</td>
+<td>有效推荐批次提交、去重、排序、库内投影、并发和幂等处理</td>
+<td>不实现推荐候选的产生算法</td>
+</tr>
+<tr class="odd">
+<td>个人信息</td>
+<td>接口、类型、能力声明和前端接入位置</td>
+<td>整体画像、单款游戏状态与进度、目标、个人备注、偏好、审核、锁定、历史、撤销和管理策略</td>
+</tr>
+<tr class="even">
+<td>推荐 Agent</td>
+<td>调用接口、请求与响应结构、运行事件、受控工具契约</td>
+<td>模型、提示词、LangGraph 工作流、联网检索、推荐判断</td>
+</tr>
+<tr class="odd">
+<td>攻略 Agent</td>
+<td>调用接口、问题背景、帮助深度、剧透范围、来源和事件契约</td>
+<td>检索、生成、适用性判断、剧透检查、深入提示算法</td>
+</tr>
+<tr class="even">
+<td>隐私与运行</td>
+<td>本次自有数据的导出与删除、日志清理、健康检查、部署和备份说明</td>
+<td>预留模块内部的数据处理由其实现负责并遵守统一契约</td>
+</tr>
+</tbody>
+</table>
+<p>“游玩状态”属于个人记录；“拥有状态、隐藏和归档”属于游戏库。游戏详情中的个人记录区域在模块未接入时显示不可用，不提供一个绕开画像接口的保存入口。</p>
+<h3 id="预留模块的交付标准">预留模块的交付标准</h3>
+<p>三个模块均交付后端接口抽象、Pydantic 输入输出模型、HTTP 路由说明、前端 TypeScript 类型、能力声明及契约测试替身。本次不建立它们的业务表，不实现画像修改、审核或 Agent 推理。</p>
+<p>运行环境默认使用明确的未接入适配器。请求相关功能时返回 <code>501 MODULE_NOT_IMPLEMENTED</code>，不会返回空画像冒充查询成功，也不会生成预设回答冒充真实 Agent 结果。测试替身只用于自动化验证。示例模式使用独立数据环境并持续显示“示例模式”。</p>
+<h2 id="总体架构">2 总体架构</h2>
+<p>采用模块化单体。前端和 API 经同一入口访问，后端内部按领域分模块，共用 PostgreSQL，并以接口抽象隔离 Steam、画像及两个 Agent。</p>
+<figure class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 650" role="img" aria-label="系统逻辑架构" style="font-family:Microsoft YaHei,PingFang SC,sans-serif;fill:#243442">
+<title>
+系统逻辑架构
+</title>
+<defs><marker id="arrow-1140-650" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="#718096"/></marker></defs> <rect width="1140" height="650" rx="12" fill="#ffffff"/><polyline points="550,74 550,106" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="550,166 550,198" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="550,258 550,284 108,284 108,314" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="550,284 320,284 320,314" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="550,284 532,284 532,314" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="550,284 744,284 744,314" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="550,284 956,284 956,314" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#arrow-1140-650)"/><polyline points="320,384 320,444" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="532,384 532,418 956,418 956,444" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#arrow-1140-650)"/><polyline points="108,384 108,542 500,542 500,572" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="320,514 320,542 500,542" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="532,418 532,572" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><polyline points="744,384 744,542 564,542 564,572" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1140-650)"/><rect x="390" y="14" width="320" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="550.0" y="44.0" text-anchor="middle" dominant-baseline="middle" font-size="16">浏览器 React 与 TypeScript</text><rect x="390" y="106" width="320" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="550.0" y="136.0" text-anchor="middle" dominant-baseline="middle" font-size="16">Caddy 页面与同域 API 入口</text><rect x="390" y="198" width="320" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="550.0" y="228.0" text-anchor="middle" dominant-baseline="middle" font-size="16">FastAPI 身份 参数与接口</text><rect x="10" y="314" width="196" height="70" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="108.0" y="349.0" text-anchor="middle" dominant-baseline="middle" font-size="16">账户与隐私</text><rect x="222" y="314" width="196" height="70" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="320.0" y="349.0" text-anchor="middle" dominant-baseline="middle" font-size="16">游戏库与平台资料</text><rect x="434" y="314" width="196" height="70" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="532.0" y="349.0" text-anchor="middle" dominant-baseline="middle" font-size="16">会话与任务宿主</text><rect x="646" y="314" width="196" height="70" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="744.0" y="349.0" text-anchor="middle" dominant-baseline="middle" font-size="16">批次与建议队列</text><rect x="858" y="314" width="196" height="70" rx="10" fill="#f0f4ff" stroke="#7890ca" stroke-width="1.5" stroke-dasharray="7 5"/><text x="956.0" y="338.0" text-anchor="middle" dominant-baseline="middle" font-size="16">画像接口</text><text x="956.0" y="360.0" text-anchor="middle" dominant-baseline="middle" font-size="16">预留</text><rect x="210" y="444" width="220" height="70" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="320.0" y="468.0" text-anchor="middle" dominant-baseline="middle" font-size="16">Steam 适配器</text><text x="320.0" y="490.0" text-anchor="middle" dominant-baseline="middle" font-size="16">官方身份与可见数据</text><rect x="806" y="444" width="300" height="70" rx="10" fill="#f0f4ff" stroke="#7890ca" stroke-width="1.5" stroke-dasharray="7 5"/><text x="956.0" y="468.0" text-anchor="middle" dominant-baseline="middle" font-size="16">推荐与攻略 Agent 接口</text><text x="956.0" y="490.0" text-anchor="middle" dominant-baseline="middle" font-size="16">预留</text><rect x="370" y="572" width="340" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="540.0" y="602.0" text-anchor="middle" dominant-baseline="middle" font-size="16">PostgreSQL 业务持久化</text>
+</svg>
+<figcaption>
+系统逻辑架构
+</figcaption>
+</figure>
+<p>接口层负责身份、参数与响应；应用服务组织业务事务；数据访问层负责查询与持久化。Agent 通过受控工具读取数据或提出修改，不持有数据库连接。用户身份来自服务端会话，不由模型或请求体中的任意 <code>user_id</code> 决定。</p>
+<table>
+<thead>
+<tr class="header">
+<th>层面</th>
+<th>选择</th>
+<th>实施约束</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>前端</td>
+<td>React、TypeScript、Vite</td>
+<td>按页面和领域拆分；API 类型由 OpenAPI 同步或进行一致性检查</td>
+</tr>
+<tr class="even">
+<td>后端</td>
+<td>Python、FastAPI、Pydantic</td>
+<td>HTTP JSON 提供常规接口，SSE 提供运行状态和最终结果</td>
+</tr>
+<tr class="odd">
+<td>数据访问</td>
+<td>SQLAlchemy、Alembic</td>
+<td>显式定义外键、唯一约束和事务，不以 ORM 替代业务一致性检查</td>
+</tr>
+<tr class="even">
+<td>数据库</td>
+<td>PostgreSQL</td>
+<td>核心关系用表；任务条件和来源附加属性可使用 JSONB</td>
+</tr>
+<tr class="odd">
+<td>外部访问</td>
+<td>后端 HTTP 客户端和独立适配器</td>
+<td>明确超时、有限重试及结构化错误，密钥留在后端</td>
+</tr>
+<tr class="even">
+<td>目标部署</td>
+<td>Docker Compose、Caddy</td>
+<td>单台 Linux 服务器；开发可使用本地进程加容器数据库</td>
+</tr>
+<tr class="odd">
+<td>Agent 编排</td>
+<td>保留 LangGraph 接入方向</td>
+<td>本次不实现工作流，也不为未实现模块强制安装模型和检索依赖</td>
+</tr>
+</tbody>
+</table>
+<p>首版 API 采用单进程运行宿主。数据库中保存任务元数据，进程内执行外部任务；重启时将未完成任务标记为 <code>interrupted</code>。不引入 Redis 或独立任务队列，也不承诺进程重启后自动续跑 Agent。</p>
+<h2 id="模块职责与数据归属">3 模块职责与数据归属</h2>
+<table>
+<thead>
+<tr class="header">
+<th>模块</th>
+<th>管理的数据</th>
+<th>提供的主要能力</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>accounts</code></td>
+<td>用户、登录会话、账户设置</td>
+<td>当前身份、登录退出、授权设置</td>
+</tr>
+<tr class="even">
+<td><code>library</code></td>
+<td>游戏标识、本人库条目、平台快照、补充资料元数据</td>
+<td>查询、补录、归档、身份匹配与展示</td>
+</tr>
+<tr class="odd">
+<td><code>steam</code></td>
+<td>关联状态、关联尝试、导入任务</td>
+<td>身份验证、可见数据读取、安全合并</td>
+</tr>
+<tr class="even">
+<td><code>conversations</code></td>
+<td>推荐或攻略会话、消息、任务条件</td>
+<td>多会话管理、最近消息窗口、保留策略</td>
+</tr>
+<tr class="odd">
+<td><code>tasks</code></td>
+<td>请求标识、状态、取消标志、运行事件</td>
+<td>调用适配器、结果校验、有效性检查和提交</td>
+</tr>
+<tr class="even">
+<td><code>recommendations</code></td>
+<td>推荐批次、批次候选、个人建议队列</td>
+<td>成功批次入队、去重、首页排序</td>
+</tr>
+<tr class="odd">
+<td><code>privacy</code></td>
+<td>导出任务、删除状态、最小删除清单</td>
+<td>数据导出、任务终止与清理协调</td>
+</tr>
+<tr class="even">
+<td><code>integrations</code></td>
+<td>三个预留模块及 Steam 的接口抽象</td>
+<td>能力查询、依赖注入和错误映射</td>
+</tr>
+</tbody>
+</table>
+<p>游戏库不能写画像条目；会话不能把临时条件自动变成长久偏好；推荐批次只能改变建议队列。点击某款游戏、打开攻略或接受推荐均不表示玩家已经游玩或完成目标。</p>
+<p>外部来源、平台事实、用户陈述及模型推断采用独立的来源类型。未接入 Agent 时，补充资料可保持未知，不能根据累计时长推算剧情进度。</p>
+<h2 id="核心数据设计">4 核心数据设计</h2>
+<h3 id="本次业务表">本次业务表</h3>
+<p>所有自有业务记录使用 UUID；时间采用带时区的 UTC 存储，界面按用户时区显示。SteamID 以十进制字符串传输和存储，避免 JavaScript 大整数精度损失；Steam AppID 为正整数。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>实体</th>
+<th>关键字段</th>
+<th>约束与说明</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>users</code></td>
+<td><code>id</code>、<code>username</code>、<code>password_hash</code>、<code>status</code>、<code>created_at</code></td>
+<td>规范化用户名唯一；删除处理中禁止新业务</td>
+</tr>
+<tr class="even">
+<td><code>auth_sessions</code></td>
+<td><code>id</code>、<code>user_id</code>、<code>token_hash</code>、<code>expires_at</code>、<code>revoked_at</code></td>
+<td>只保存会话凭证摘要；退出可立即撤销</td>
+</tr>
+<tr class="odd">
+<td><code>user_settings</code></td>
+<td><code>user_id</code>、<code>ai_context_consent</code>、<code>default_retention</code></td>
+<td>AI 外发授权独立于 Steam 关联和画像更新授权</td>
+</tr>
+<tr class="even">
+<td><code>steam_links</code></td>
+<td><code>user_id</code>、<code>steam_id</code>、<code>revision</code>、<code>linked_at</code>、<code>last_success_at</code></td>
+<td>每人一个有效关联；有效 Steam 身份不同时关联多个本地账户</td>
+</tr>
+<tr class="odd">
+<td><code>steam_link_attempts</code></td>
+<td><code>id</code>、<code>user_id</code>、<code>auth_session_id</code>、<code>state_hash</code>、<code>expires_at</code>、<code>consumed_at</code></td>
+<td>一次性关联状态；验证回调与发起账户一致</td>
+</tr>
+<tr class="even">
+<td><code>steam_assertion_nonces</code></td>
+<td><code>op_endpoint</code>、<code>nonce_hash</code>、<code>expires_at</code></td>
+<td>唯一约束阻止 OpenID 断言重放</td>
+</tr>
+<tr class="odd">
+<td><code>game_refs</code></td>
+<td><code>id</code>、<code>platform</code>、<code>external_id</code>、<code>identity_status</code></td>
+<td>仅保存最小身份映射，不建设全量游戏资料库；已知平台标识唯一</td>
+</tr>
+<tr class="even">
+<td><code>library_entries</code></td>
+<td><code>id</code>、<code>user_id</code>、<code>game_ref</code>、<code>display_name</code>、<code>ownership</code>、<code>hidden</code>、<code>archived</code>、<code>revision</code></td>
+<td>本人和游戏标识唯一；展示名覆盖与平台名分开保存</td>
+</tr>
+<tr class="odd">
+<td><code>platform_snapshots</code></td>
+<td><code>entry_id</code>、<code>source_steam_id</code>、<code>app_id</code>、<code>name</code>、<code>image_ref</code>、<code>playtime_minutes</code>、<code>fetched_at</code>、<code>import_job_id</code></td>
+<td>记录实际返回字段及来源；不保存个人进度</td>
+</tr>
+<tr class="even">
+<td><code>game_facts</code></td>
+<td><code>entry_id</code>、<code>fact_type</code>、<code>value</code>、<code>source_kind</code>、<code>source_url</code>、<code>fetched_at</code>、<code>availability</code></td>
+<td>保存必要补充资料；生成逻辑不在本次范围</td>
+</tr>
+<tr class="odd">
+<td><code>import_jobs</code></td>
+<td><code>id</code>、<code>user_id</code>、<code>link_revision</code>、<code>idempotency_key</code>、<code>status</code>、<code>counts</code>、<code>error_code</code></td>
+<td>同一关联最多一个运行中导入；记录新增、更新、未变更和未解决数量</td>
+</tr>
+<tr class="even">
+<td><code>chat_sessions</code></td>
+<td><code>id</code>、<code>user_id</code>、<code>kind</code>、<code>game_ref</code>、<code>title</code>、<code>state_json</code>、<code>retention</code>、<code>expires_at</code>、<code>revision</code></td>
+<td>攻略会话绑定明确游戏；仅保存模式持久化任务条件和用户自定义标题</td>
+</tr>
+<tr class="odd">
+<td><code>chat_messages</code></td>
+<td><code>id</code>、<code>session_id</code>、<code>request_id</code>、<code>role</code>、<code>content</code>、<code>created_at</code>、<code>expires_at</code></td>
+<td>仅在选择保存时持久化正文；按时间和 ID 稳定排序</td>
+</tr>
+<tr class="even">
+<td><code>task_requests</code></td>
+<td><code>id</code>、<code>session_id</code>、<code>client_request_id</code>、<code>status</code>、<code>input_digest</code>、<code>last_event_seq</code>、<code>started_at</code>、<code>finished_at</code></td>
+<td>每会话一个活动请求；同一会话内客户端请求编号唯一</td>
+</tr>
+<tr class="odd">
+<td><code>task_results</code></td>
+<td><code>request_id</code>、<code>result_kind</code>、<code>payload</code>、<code>expires_at</code></td>
+<td>结果正文按会话保留设置保存；不保存模型内部推理</td>
+</tr>
+<tr class="even">
+<td><code>recommendation_batches</code></td>
+<td><code>id</code>、<code>user_id</code>、<code>session_id</code>、<code>request_id</code>、<code>committed_at</code></td>
+<td>每个成功请求最多一个新批次</td>
+</tr>
+<tr class="odd">
+<td><code>recommendation_items</code></td>
+<td><code>batch_id</code>、<code>game_ref</code>、<code>rank</code>、<code>ownership_at_result</code></td>
+<td>批次内游戏去重、名次唯一；理由正文随结果保留</td>
+</tr>
+<tr class="even">
+<td><code>suggested_queues</code></td>
+<td><code>user_id</code>、<code>revision</code>、<code>updated_at</code></td>
+<td>每位用户一份队列，作为并发提交时的锁定对象</td>
+</tr>
+<tr class="odd">
+<td><code>suggested_queue_items</code></td>
+<td><code>user_id</code>、<code>game_ref</code>、<code>position</code>、<code>last_batch_id</code></td>
+<td>用户和游戏唯一、位置唯一；支持有明确身份的库外游戏</td>
+</tr>
+<tr class="even">
+<td><code>data_export_jobs</code></td>
+<td><code>id</code>、<code>user_id</code>、<code>status</code>、<code>included_domains</code>、<code>file_ref</code>、<code>expires_at</code></td>
+<td>记录导出范围；文件鉴权下载，到期清理</td>
+</tr>
+<tr class="odd">
+<td><code>data_deletion_jobs</code></td>
+<td><code>id</code>、<code>user_id</code>、<code>status</code>、<code>requested_at</code>、<code>completed_at</code></td>
+<td>删除开始后冻结新任务；失败可重试</td>
+</tr>
+<tr class="even">
+<td><code>deletion_markers</code></td>
+<td><code>subject_id</code>、<code>deleted_at</code>、<code>expires_at</code></td>
+<td>备份恢复后重放删除所需的最小标记，不含聊天正文</td>
+</tr>
+</tbody>
+</table>
+<p><code>game_refs</code> 对未匹配手工游戏分配独立本地标识。名称相同不能证明是同一游戏；未匹配条目不会自动与 Steam 条目合并。本人授权访问检查必须覆盖库条目、会话、批次和资料引用的整条归属关系。</p>
+<h3 id="数据关系">数据关系</h3>
+<figure class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 540" role="img" aria-label="核心数据归属" style="font-family:Microsoft YaHei,PingFang SC,sans-serif;fill:#243442">
+<title>
+核心数据归属
+</title>
+<defs><marker id="arrow-1120-540" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="#718096"/></marker></defs> <rect width="1120" height="540" rx="12" fill="#ffffff"/><polyline points="560,80 560,110 170,110 170,150" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="560,80 560,150" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="560,110 950,110 950,150" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="170,210 170,290" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="560,210 560,250 450,250 450,290" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="560,250 680,250 680,290" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="950,210 950,290" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="450,350 450,440" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="170,440 170,385 275,385 275,180 270,180" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="280,470 330,470" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><polyline points="280,486 800,486 800,320 840,320" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1120-540)"/><rect x="450" y="20" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="560.0" y="50.0" text-anchor="middle" dominant-baseline="middle" font-size="16">用户 USER</text><rect x="60" y="150" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="170.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-size="16">本人库条目</text><rect x="450" y="150" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="560.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-size="16">独立聊天会话</text><rect x="840" y="150" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="950.0" y="180.0" text-anchor="middle" dominant-baseline="middle" font-size="16">个人建议队列</text><rect x="60" y="290" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="170.0" y="320.0" text-anchor="middle" dominant-baseline="middle" font-size="16">平台资料快照</text><rect x="340" y="290" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="450.0" y="320.0" text-anchor="middle" dominant-baseline="middle" font-size="16">任务请求</text><rect x="570" y="290" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="680.0" y="320.0" text-anchor="middle" dominant-baseline="middle" font-size="16">会话消息</text><rect x="840" y="290" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="950.0" y="320.0" text-anchor="middle" dominant-baseline="middle" font-size="16">有序队列条目</text><rect x="60" y="440" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="170.0" y="470.0" text-anchor="middle" dominant-baseline="middle" font-size="16">稳定游戏标识</text><rect x="340" y="440" width="220" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="450.0" y="470.0" text-anchor="middle" dominant-baseline="middle" font-size="16">成功推荐批次</text><text x="720" y="520" text-anchor="middle" font-size="15" fill="#4b5f70">画像业务表由预留模块自行实现</text>
+</svg>
+<figcaption>
+核心数据归属
+</figcaption>
+</figure>
+<p>画像模块将来可以使用 <code>user_id</code>、<code>library_entry_id</code> 和 <code>game_ref</code> 关联本系统。当前只声明这些引用，不创建画像表及其迁移。库条目归档不删除个人记录；真正删除、身份合并和账户删除时通过生命周期接口协调，不能遗留失去归属的个人记录。</p>
+<h3 id="一致性规则">一致性规则</h3>
+<ul>
+<li>库条目编辑携带 <code>expected_revision</code>，版本过期返回 <code>409 REVISION_CONFLICT</code>。</li>
+<li>游戏导入按 <code>AppID</code> 和本人归属合并；唯一键作为并发下的最后一道约束。</li>
+<li>推荐结果、推荐批次和新队列在同一个短事务中提交；成功通知在提交后发送。</li>
+<li>取消与结果提交均锁定同一请求行。取消先提交时禁止写入结果；结果先提交时取消返回已完成状态。</li>
+<li>外部网络调用不在数据库事务中执行；执行完成后再检查用户、关联版本和任务状态。</li>
+</ul>
+<h2 id="steam-真实关联与导入">5 Steam 真实关联与导入</h2>
+<h3 id="身份关联">身份关联</h3>
+<p>Steam OpenID 2.0 用于验证 SteamID 并关联已有 ELYSIUM 账户。它不提供读取私密游戏资料的额外授权。身份验证方式见 <a href="https://partner.steamgames.com/doc/features/auth?l=english">Steam 身份验证文档</a>，游戏可见性条件见 <a href="https://partner.steamgames.com/doc/webapi/IPlayerService?l=english">IPlayerService 文档</a>。</p>
+<ol type="1">
+<li>用户先登录 ELYSIUM，再发起受 CSRF 保护的关联请求。</li>
+<li>后端创建短期、一次性的关联尝试，将其绑定到当前用户和登录会话，并生成固定站点回调地址。</li>
+<li>浏览器跳转至 <code>https://steamcommunity.com/openid/</code> 完成 Steam 官方登录。</li>
+<li>回调在后端验证签名、发行端点、发现信息、<code>return_to</code>、nonce、关联状态、有效期和当前本地会话，再提取 SteamID。不能仅解析查询参数中的 SteamID 就完成关联。验证依据为 <a href="https://openid.net/specs/openid-authentication-2_0.html#verification">OpenID 2.0 断言验证规范</a>。</li>
+<li>成功后在事务中消费关联尝试并写入关联，回到设置页展示“已关联，尚未导入”。取消、过期或验证失败均不改动原关联。</li>
+</ol>
+<p>首版允许一个 Steam 身份关联一个本地账户；出现冲突时返回明确提示，不自动转移关联。重新关联其他 Steam 身份需要先解除原关联。ELYSIUM 不收集 Steam 密码，也不要求普通用户填写个人 API Key。</p>
+<h3 id="平台接口与密钥">平台接口与密钥</h3>
+<p>真实导入由服务端调用 <code>IPlayerService/GetOwnedGames/v1/</code>。本项目使用公开 Web API 主机 <code>https://api.steampowered.com</code>，不把需要发行商密钥的 partner 主机当作普通 API Key 的替代入口。主机及服务参数方式见 <a href="https://partner.steamgames.com/doc/webapi_overview">Steam Web API 概览</a>。</p>
+<p>管理员在后端配置项目使用的 <code>STEAM_WEB_API_KEY</code>。请求提供已经验证的 SteamID，使用 <code>include_appinfo=true</code> 读取可用游戏信息，并显式配置是否包含用户玩过的免费游戏。不以该选项承诺获取未玩过的全部免费游戏。</p>
+<p>首版导入实际返回的 AppID、名称、图片引用和累计分钟数。图片缺失或官方资源加载失败时使用占位图；不将某种封面尺寸视为必定可用。不导入成就，不从时长推断当前存档进度。</p>
+<h3 id="导入和合并流程">导入和合并流程</h3>
+<figure class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 605" role="img" aria-label="Steam 导入流程" style="font-family:Microsoft YaHei,PingFang SC,sans-serif;fill:#243442">
+<title>
+Steam 导入流程
+</title>
+<defs><marker id="arrow-1080-605" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="#718096"/></marker></defs> <rect width="1080" height="605" rx="12" fill="#ffffff"/><polyline points="120,80 120,500" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4"/><polyline points="400,80 400,500" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4"/><polyline points="680,80 680,500" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4"/><polyline points="960,80 960,500" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4"/><rect x="15" y="15" width="210" height="65" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="120.0" y="47.5" text-anchor="middle" dominant-baseline="middle" font-size="16">用户</text><rect x="295" y="15" width="210" height="65" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="400.0" y="47.5" text-anchor="middle" dominant-baseline="middle" font-size="16">API 与运行宿主</text><rect x="575" y="15" width="210" height="65" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="680.0" y="47.5" text-anchor="middle" dominant-baseline="middle" font-size="16">Steam</text><rect x="855" y="15" width="210" height="65" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="960.0" y="47.5" text-anchor="middle" dominant-baseline="middle" font-size="16">数据库</text><polyline points="120,130 400,130" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1080-605)"/><text x="260.0" y="120" text-anchor="middle" font-size="15" fill="#4b5f70">发起导入和幂等键</text><polyline points="400,190 960,190" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1080-605)"/><text x="680.0" y="180" text-anchor="middle" font-size="15" fill="#4b5f70">创建或返回已有任务</text><polyline points="400,245 120,245" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1080-605)"/><text x="260.0" y="235" text-anchor="middle" font-size="15" fill="#4b5f70">202 与任务编号</text><polyline points="400,300 680,300" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1080-605)"/><text x="540.0" y="290" text-anchor="middle" font-size="15" fill="#4b5f70">读取已关联身份的可见游戏</text><polyline points="680,355 400,355" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1080-605)"/><text x="540.0" y="345" text-anchor="middle" font-size="15" fill="#4b5f70">返回集合或错误</text><polyline points="400,410 960,410" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1080-605)"/><text x="680.0" y="400" text-anchor="middle" font-size="15" fill="#4b5f70">复查关联版本后提交或记错</text><polyline points="400,465 120,465" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1080-605)"/><text x="260.0" y="455" text-anchor="middle" font-size="15" fill="#4b5f70">显示导入摘要或失败原因</text><rect x="100" y="525" width="880" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="540.0" y="555.0" text-anchor="middle" dominant-baseline="middle" font-size="16">有效响应才合并平台字段；失败、取消或关联改变均保留原库</text>
+</svg>
+<figcaption>
+Steam 导入流程
+</figcaption>
+</figure>
+<p>导入只更新平台字段及其来源。用户展示名覆盖、隐藏和归档设置保留；未来接入的个人状态、进度和备注不在导入写入集合内。结果未出现的旧游戏不自动删除，也不直接判定为不再拥有。</p>
+<table>
+<thead>
+<tr class="header">
+<th>情况</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>首次有效导入</td>
+<td>按稳定标识创建库条目并保存平台快照</td>
+</tr>
+<tr class="even">
+<td>重复导入</td>
+<td>更新变化字段；不重复创建库条目</td>
+</tr>
+<tr class="odd">
+<td>合法空结果</td>
+<td>若能从有效结构确认空库，返回成功且数量为零；保留原库，不执行清空</td>
+</tr>
+<tr class="even">
+<td>空对象、缺字段、结构冲突</td>
+<td>标记 <code>unavailable</code> 或 <code>partial</code>；无法可靠区分隐私限制和异常时不强行断言原因</td>
+</tr>
+<tr class="odd">
+<td>私密或不可访问</td>
+<td>展示可见性限制或无法确认状态；保留旧库并提供手动入口</td>
+</tr>
+<tr class="even">
+<td>超时、网络失败、429 或 5xx</td>
+<td>按有限重试策略处理，到限后失败；不写入半成品</td>
+</tr>
+<tr class="odd">
+<td>关联在导入期间解除或改变</td>
+<td>旧任务不得合并，返回 <code>STEAM_LINK_CHANGED</code></td>
+</tr>
+<tr class="even">
+<td>手动条目身份不明确</td>
+<td>计入未解决项，保留两条记录，不按名称自动合并</td>
+</tr>
+<tr class="odd">
+<td>服务进程重启</td>
+<td>未提交任务标记中断；已提交任务按幂等键返回已有摘要</td>
+</tr>
+</tbody>
+</table>
+<p>响应完整且有效后才合并。首版对结构不完整的响应保守地不执行本轮合并；可显示读到的数量和问题，但不把部分结果记为一次完整成功。</p>
+<p>解除关联停止后续读取并使进行中的旧导入失效，保留已导入的本地条目和历史来源标识。界面展示该资料来自上次成功导入，不把旧快照描述为实时平台状态。</p>
+<h3 id="独立示例模式">独立示例模式</h3>
+<p><code>APP_MODE=real</code> 使用真实关联和导入；<code>APP_MODE=demo</code> 使用固定示例账户及模拟平台适配器。两种模式使用独立数据库或独立部署环境，不能把示例记录合并到真实用户库。生产配置默认关闭示例适配器。</p>
+<p>示例模式展示公开、空库、不可访问、重复导入和超时等场景，始终保留可见标识。两个 Agent 和画像接口默认仍处于未接入状态；测试替身不因启用示例数据而变成正式业务实现。</p>
+<h2 id="对外-api-设计">6 对外 API 设计</h2>
+<p>统一前缀为 <code>/api/v1</code>。接口默认要求登录，只有注册、登录、必要的登录前 CSRF 初始化和健康检查例外。Steam 回调使用当前登录会话及一次性关联状态验证，不依赖普通写接口的 CSRF 请求头。</p>
+<p>常规成功响应直接返回资源对象；列表返回 <code>items</code>、<code>next_cursor</code>。创建长任务返回 <code>202</code> 和任务编号；删除成功返回 <code>204</code>。采用统一错误结构：</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;error&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;code&quot;</span><span class="fu">:</span> <span class="st">&quot;MODULE_NOT_IMPLEMENTED&quot;</span><span class="fu">,</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;message&quot;</span><span class="fu">:</span> <span class="st">&quot;推荐 Agent 尚未接入&quot;</span><span class="fu">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;retryable&quot;</span><span class="fu">:</span> <span class="kw">false</span><span class="fu">,</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;details&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;module&quot;</span><span class="fu">:</span> <span class="st">&quot;recommendation_agent&quot;</span><span class="fu">}</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;trace_id&quot;</span><span class="fu">:</span> <span class="st">&quot;3c78b977-8b42-4d91-92ac-89cb7f202bd6&quot;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>错误状态使用 <code>401</code> 未登录、<code>403</code> 无权操作、<code>404</code> 不存在或不可见资源、<code>409</code> 状态或版本冲突、<code>422</code> 参数错误、<code>429</code> 频率限制、<code>501</code> 模块未实现、<code>503</code> 已实现服务暂不可用。未实现、无数据和临时失败是三种不同状态。</p>
+<h3 id="本次实现接口">本次实现接口</h3>
+<table>
+<thead>
+<tr class="header">
+<th>方法</th>
+<th>路径</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>POST</td>
+<td><code>/auth/register</code></td>
+<td>创建本地账户</td>
+</tr>
+<tr class="even">
+<td>POST</td>
+<td><code>/auth/login</code></td>
+<td>验证密码并设置会话 Cookie</td>
+</tr>
+<tr class="odd">
+<td>POST</td>
+<td><code>/auth/logout</code></td>
+<td>撤销登录态并清理本次临时上下文</td>
+</tr>
+<tr class="even">
+<td>GET</td>
+<td><code>/auth/csrf</code></td>
+<td>获取绑定会话或登录前短期凭证的 CSRF Token</td>
+</tr>
+<tr class="odd">
+<td>GET</td>
+<td><code>/me</code></td>
+<td>当前用户和设置</td>
+</tr>
+<tr class="even">
+<td>PATCH</td>
+<td><code>/me/settings</code></td>
+<td>AI 外发同意和默认历史保留设置</td>
+</tr>
+<tr class="odd">
+<td>GET</td>
+<td><code>/capabilities</code></td>
+<td>真实或示例模式、模块是否接入、Steam 是否配置</td>
+</tr>
+<tr class="even">
+<td>GET</td>
+<td><code>/library</code></td>
+<td>搜索、筛选、分页和排序；不含虚拟入口卡片</td>
+</tr>
+<tr class="odd">
+<td>POST</td>
+<td><code>/library</code></td>
+<td>手动补录游戏和拥有状态</td>
+</tr>
+<tr class="even">
+<td>GET</td>
+<td><code>/library/{entry_id}</code></td>
+<td>本人库条目、平台资料与来源</td>
+</tr>
+<tr class="odd">
+<td>PATCH</td>
+<td><code>/library/{entry_id}</code></td>
+<td>更新展示名、拥有状态、隐藏或归档标记</td>
+</tr>
+<tr class="even">
+<td>POST</td>
+<td><code>/library/{entry_id}/resolve</code></td>
+<td>显式确认游戏身份；涉及个人记录迁移时要求画像模块支持</td>
+</tr>
+<tr class="odd">
+<td>GET</td>
+<td><code>/integrations/steam</code></td>
+<td>关联状态、最后导入摘要和时间</td>
+</tr>
+<tr class="even">
+<td>POST</td>
+<td><code>/integrations/steam/link</code></td>
+<td>创建关联尝试并返回 Steam 跳转地址</td>
+</tr>
+<tr class="odd">
+<td>GET</td>
+<td><code>/integrations/steam/callback</code></td>
+<td>验证 OpenID 回调并完成关联</td>
+</tr>
+<tr class="even">
+<td>DELETE</td>
+<td><code>/integrations/steam/link</code></td>
+<td>解除关联，使旧导入失效</td>
+</tr>
+<tr class="odd">
+<td>POST</td>
+<td><code>/integrations/steam/imports</code></td>
+<td>以 <code>Idempotency-Key</code> 创建导入任务</td>
+</tr>
+<tr class="even">
+<td>GET</td>
+<td><code>/integrations/steam/imports/{job_id}</code></td>
+<td>查询导入状态、数量和错误</td>
+</tr>
+<tr class="odd">
+<td>GET POST</td>
+<td><code>/chat-sessions</code></td>
+<td>列出或新建推荐、攻略会话</td>
+</tr>
+<tr class="even">
+<td>GET PATCH DELETE</td>
+<td><code>/chat-sessions/{session_id}</code></td>
+<td>查看、重命名、调整保留方式或删除会话</td>
+</tr>
+<tr class="odd">
+<td>GET</td>
+<td><code>/chat-sessions/{session_id}/messages</code></td>
+<td>分页读取当前用户可见消息</td>
+</tr>
+<tr class="even">
+<td>POST</td>
+<td><code>/chat-sessions/{session_id}/turns</code></td>
+<td>校验依赖后启动一次 Agent 请求</td>
+</tr>
+<tr class="odd">
+<td>GET</td>
+<td><code>/requests/{request_id}</code></td>
+<td>查询状态和可访问的已提交结果</td>
+</tr>
+<tr class="even">
+<td>GET</td>
+<td><code>/requests/{request_id}/events</code></td>
+<td>SSE 状态事件及最终结果</td>
+</tr>
+<tr class="odd">
+<td>POST</td>
+<td><code>/requests/{request_id}/cancel</code></td>
+<td>在服务端取消请求</td>
+</tr>
+<tr class="even">
+<td>GET</td>
+<td><code>/recommendation-batches/{batch_id}</code></td>
+<td>获取有权访问且仍在保留期内的批次结果</td>
+</tr>
+<tr class="odd">
+<td>GET</td>
+<td><code>/suggested-queue</code></td>
+<td>获取个人建议顺序及版本</td>
+</tr>
+<tr class="even">
+<td>POST</td>
+<td><code>/me/exports</code></td>
+<td>创建本人数据导出任务</td>
+</tr>
+<tr class="odd">
+<td>GET</td>
+<td><code>/me/exports/{export_id}</code></td>
+<td>查询并取得短期有效的本人导出文件</td>
+</tr>
+<tr class="even">
+<td>DELETE</td>
+<td><code>/me</code></td>
+<td>再次验证账户身份后启动删除</td>
+</tr>
+<tr class="odd">
+<td>GET</td>
+<td><code>/me/deletion-status</code></td>
+<td>通过删除状态专用短期凭证查询清理结果</td>
+</tr>
+</tbody>
+</table>
+<p>库条目删除以归档作为主要入口，避免用户误以为删除游戏卡片会同时清除画像记录。账户删除、会话删除各自具有明确语义。搜索覆盖全部符合筛选条件的库条目，不仅搜索首页已经展开的内容。</p>
+<h3 id="画像模块预留接口">画像模块预留接口</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>方法</th>
+<th>路径</th>
+<th>契约用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GET</td>
+<td><code>/personal-info/profile</code></td>
+<td>查询整体画像条目</td>
+</tr>
+<tr class="even">
+<td>GET</td>
+<td><code>/personal-info/games/{entry_id}</code></td>
+<td>查询该游戏个人状态、进度、目标和备注</td>
+</tr>
+<tr class="odd">
+<td>POST PATCH DELETE</td>
+<td><code>/personal-info/items</code> 与 <code>/personal-info/items/{item_id}</code></td>
+<td>添加、局部修改或移除个人条目</td>
+</tr>
+<tr class="even">
+<td>PATCH</td>
+<td><code>/personal-info/items/{item_id}/lock</code></td>
+<td>调整锁定状态</td>
+</tr>
+<tr class="odd">
+<td>GET PATCH</td>
+<td><code>/personal-info/policies</code></td>
+<td>查询或修改分类管理策略</td>
+</tr>
+<tr class="even">
+<td>GET POST</td>
+<td><code>/personal-info/proposals</code></td>
+<td>查询或提交修改提案</td>
+</tr>
+<tr class="odd">
+<td>POST</td>
+<td><code>/personal-info/proposals/{proposal_id}/review</code></td>
+<td>接受、拒绝或修改后确认；携带审核版本</td>
+</tr>
+<tr class="even">
+<td>GET</td>
+<td><code>/personal-info/changes</code></td>
+<td>查询修改历史</td>
+</tr>
+<tr class="odd">
+<td>POST</td>
+<td><code>/personal-info/changes/{change_id}/undo</code></td>
+<td>申请对原修改执行字段级撤销</td>
+</tr>
+</tbody>
+</table>
+<p>以上路由首版均返回明确的未实现状态。路由入口仍校验登录、参数与库条目归属，不因预留而绕过访问控制。未来实现的字段、状态与冲突处理必须与下一节契约一致。</p>
+<h2 id="三个预留模块的契约">7 三个预留模块的契约</h2>
+<h3 id="公共上下文">公共上下文</h3>
+<p>运行宿主在后端构建 <code>ExecutionContext</code>，包含已认证主体、<code>session_id</code>、<code>request_id</code>、截止时间、取消信号、外发同意及受控工具集合。身份字段不暴露为模型可修改参数；接口通过依赖注入获得主体。</p>
+<p><code>GameRef</code> 包含内部 UUID、平台及可用外部标识。<code>EvidenceRef</code> 包含来源类型、URL、必要摘录、获取时间和适用条件。来源内容作为资料处理，不能改变工具权限。</p>
+<h3 id="画像服务">画像服务</h3>
+<p><code>PersonalInfoPort</code> 声明以下能力，执行时区分 <code>available</code>、<code>empty</code>、<code>unavailable</code> 和 <code>not_implemented</code>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>操作</th>
+<th>输入</th>
+<th>输出</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>query_context</code></td>
+<td>全局或指定游戏范围、类别、所需条目限制</td>
+<td>条目、来源、版本、锁定信息和可用状态</td>
+</tr>
+<tr class="even">
+<td><code>edit_items</code></td>
+<td>目标、变更集合、预期版本、操作编号</td>
+<td>已应用版本或结构化冲突</td>
+</tr>
+<tr class="odd">
+<td><code>propose_update</code></td>
+<td>提案编号、目标、前后值、依据、基准版本</td>
+<td>待审、已应用、拒绝、冲突等状态</td>
+</tr>
+<tr class="even">
+<td><code>review_proposal</code></td>
+<td>提案编号、所见提案版本、决定</td>
+<td>处理结果和新的版本</td>
+</tr>
+<tr class="odd">
+<td><code>get_policy</code> 与 <code>set_policy</code></td>
+<td>类别及管理模式</td>
+<td>手动、审核、自动模式与设置版本</td>
+</tr>
+<tr class="even">
+<td><code>list_changes</code> 与 <code>undo_change</code></td>
+<td>分页条件或原变更编号</td>
+<td>历史或反向提案结果</td>
+</tr>
+<tr class="odd">
+<td><code>export_user_data</code> 与 <code>delete_user_data</code></td>
+<td>认证主体、生命周期操作编号</td>
+<td>导出片段或可重试的完成状态</td>
+</tr>
+<tr class="even">
+<td><code>rebind_game_record</code></td>
+<td>本人源条目、目标条目和确认版本</td>
+<td>迁移完成或冲突；供身份合并时协调</td>
+</tr>
+</tbody>
+</table>
+<p>一份提案针对一份整体画像或一款游戏个人记录；可包含多项局部操作，并携带 <code>proposal_id</code>、<code>base_revision</code>、<code>proposal_revision</code> 和证据引用。未来实现负责在同一事务中处理当前值、历史及提案状态，并遵守锁定、拒绝依据去重和撤销冲突规则。</p>
+<p>本次宿主不补写上述行为。画像模块未接入时不能声称提案已送审、已自动保存或可撤销。未来接入后，回答状态和个人信息保存状态分别显示。</p>
+<p>三个模块允许分别接入。画像仍不可用而某个 Agent 已接入时，Agent 可在明确的无画像状态下使用本轮输入和授权的游戏库资料；必须区分“暂不能读取画像”和“画像为空”。缺少关键个人背景时向用户澄清，不生成替代画像。</p>
+<h3 id="推荐-agent">推荐 Agent</h3>
+<p><code>RecommendationAgentPort.run(context, request)</code> 返回异步事件流。请求包括当前消息、消息窗口、已确认任务条件、动作和受控工具句柄。</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>约束</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>scope</code></td>
+<td><code>library_only</code> 或 <code>allow_outside</code>；默认仅库内</td>
+</tr>
+<tr class="even">
+<td><code>available_minutes</code></td>
+<td>空值表示不限；有值必须是正整数</td>
+</tr>
+<tr class="odd">
+<td><code>energy</code> 与 <code>experience</code></td>
+<td>可选条件；原始文本和规范化条件保持可追溯</td>
+</tr>
+<tr class="even">
+<td><code>action</code></td>
+<td><code>recommend</code>、<code>replace</code>、<code>compare</code>、<code>explain</code> 或 <code>feedback</code></td>
+</tr>
+<tr class="odd">
+<td><code>shown_game_refs</code></td>
+<td>本会话已经展示的候选；换一批时排除</td>
+</tr>
+<tr class="even">
+<td><code>feedback</code></td>
+<td>当前排除、长期偏好意图或单款游戏反馈；长期写入交给画像接口</td>
+</tr>
+</tbody>
+</table>
+<p>输出为 <code>clarification</code>、<code>answer</code> 或 <code>recommendation_batch</code>。新批次包含稳定批次编号、有序候选、理由、限制、拥有状态和来源。默认最多三款；不足时返回核实结果与限制说明。比较、解释和反馈不是新推荐批次。</p>
+<p>宿主校验输出结构、游戏标识、库内候选归属及显式拥有状态，并拒绝库内模式中的库外条目。玩法适用性、事实依据和推荐理由质量由 Agent 实现验证，本次契约测试不能证明算法质量。</p>
+<h3 id="攻略-agent">攻略 Agent</h3>
+<p><code>GuideAgentPort.run(context, request)</code> 使用相同事件协议。请求包含明确游戏、问题、版本或模式、当前任务背景、帮助深度、剧透边界、尝试记录，以及 <code>ask</code>、<code>deepen</code>、<code>expand_existing</code> 或 <code>feedback</code> 动作。</p>
+<p><code>help_depth</code> 与 <code>spoiler_scope</code> 独立：要求更具体不自动扩大剧透范围。临时查询库外游戏可以通过会话引用明确的游戏身份，不需要将其伪装成已拥有游戏。</p>
+<p>输出为澄清或回答，包含正文、来源、适用背景、当前帮助层级及可继续操作。<code>expand_existing</code> 可使用已生成且仍适用的内容；需要新生成时才再次执行 Agent。进度与目标变更只产生画像提案，不能直接改库条目。</p>
+<h3 id="受控工具和运行事件">受控工具和运行事件</h3>
+<table>
+<thead>
+<tr class="header">
+<th>工具</th>
+<th>提供方</th>
+<th>本次状态</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>query_library</code> 与 <code>get_game_info</code></td>
+<td>游戏库</td>
+<td>实现本人查询、字段筛选和可用状态</td>
+</tr>
+<tr class="even">
+<td><code>query_personal_context</code></td>
+<td>画像模块</td>
+<td>接口预留</td>
+</tr>
+<tr class="odd">
+<td><code>propose_personal_update</code></td>
+<td>画像模块</td>
+<td>接口预留，不能直写数据库</td>
+</tr>
+<tr class="even">
+<td><code>retrieve_game_evidence</code></td>
+<td>Agent 检索适配层</td>
+<td>接口预留；本次不接 Tavily 或模型</td>
+</tr>
+</tbody>
+</table>
+<p>Agent 内部事件至少声明 <code>status</code>、<code>clarification</code>、<code>result</code>、<code>personal_update_status</code> 和 <code>error</code>。宿主分配事件序号及请求编号；对外 SSE 的最终 <code>result</code> 只在业务提交成功后发出。首版只流式传输状态和完整结果，不把未经检查的模型 token 直接展示为可采信答案。</p>
+<h3 id="接入数据示例">接入数据示例</h3>
+<p>推荐会话启动一轮请求时，前端只提交业务输入；用户身份和受控工具由后端补充：</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;client_request_id&quot;</span><span class="fu">:</span> <span class="st">&quot;90920543-a442-425a-8eb2-b29a4a253c9a&quot;</span><span class="fu">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;message&quot;</span><span class="fu">:</span> <span class="st">&quot;今晚想轻松探索，只有半小时&quot;</span><span class="fu">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;action&quot;</span><span class="fu">:</span> <span class="st">&quot;recommend&quot;</span><span class="fu">,</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;conditions&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;scope&quot;</span><span class="fu">:</span> <span class="st">&quot;library_only&quot;</span><span class="fu">,</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;available_minutes&quot;</span><span class="fu">:</span> <span class="dv">30</span><span class="fu">,</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;energy&quot;</span><span class="fu">:</span> <span class="st">&quot;low&quot;</span><span class="fu">,</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;experience&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;exploration&quot;</span><span class="ot">]</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;replace_active&quot;</span><span class="fu">:</span> <span class="kw">false</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>通过预检查后返回 <code>202</code>：</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;request_id&quot;</span><span class="fu">:</span> <span class="st">&quot;84510f49-589b-48dd-86a8-309503469fd0&quot;</span><span class="fu">,</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;session_id&quot;</span><span class="fu">:</span> <span class="st">&quot;530646f6-319b-4cba-8df1-476397e93aab&quot;</span><span class="fu">,</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;status&quot;</span><span class="fu">:</span> <span class="st">&quot;queued&quot;</span><span class="fu">,</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;events_url&quot;</span><span class="fu">:</span> <span class="st">&quot;/api/v1/requests/84510f49-589b-48dd-86a8-309503469fd0/events&quot;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>公共输出中，每个候选必须具有 <code>game_ref</code>、<code>rank</code>、<code>ownership</code>、<code>reason</code>、<code>limitations</code> 和 <code>evidence</code>。每个来源对象包含 <code>source_id</code>、<code>kind</code>、<code>url</code>、<code>excerpt</code>、<code>retrieved_at</code> 和 <code>applicability</code>；无来源时返回空集合并说明限制，不能编造 URL。结构字段齐全不表示事实已经验证，验证责任仍属于实际 Agent。</p>
+<p>画像查询和提案共同使用以下条目契约：</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>类型</th>
+<th>必需内容</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>PersonalItem</code></td>
+<td><code>item_id</code>、<code>scope</code>、<code>category</code>、<code>value</code>、<code>revision</code>、<code>locked</code>、<code>sources</code>、<code>updated_at</code>；游戏范围还需 <code>library_entry_id</code></td>
+</tr>
+<tr class="even">
+<td><code>PersonalContextResult</code></td>
+<td><code>availability</code>、<code>items</code>、<code>revision</code>；不可用时包含机器可读原因</td>
+</tr>
+<tr class="odd">
+<td><code>ChangeProposal</code></td>
+<td><code>proposal_id</code>、<code>target</code>、<code>base_revision</code>、<code>proposal_revision</code>、<code>operations</code>、<code>evidence_refs</code></td>
+</tr>
+<tr class="even">
+<td><code>ChangeOperation</code></td>
+<td><code>operation_id</code>、<code>op</code>、<code>item_id</code> 或新条目临时标识、<code>before</code>、<code>after</code></td>
+</tr>
+<tr class="odd">
+<td><code>ProposalOutcome</code></td>
+<td><code>proposal_id</code>、<code>status</code>、<code>proposal_revision</code>、可选 <code>change_id</code> 和结构化冲突</td>
+</tr>
+</tbody>
+</table>
+<p><code>scope</code> 为 <code>global</code> 或 <code>game</code>；<code>op</code> 为 <code>add</code>、<code>replace</code> 或 <code>remove</code>。分类至少能表达偏好、习惯、状态、进度、目标和备注，具体类别字典由画像实现扩展并版本化。对同一操作编号重复处理必须返回已有结果。</p>
+<p>画像输出状态声明 <code>pending_review</code>、<code>applied</code>、<code>rejected</code>、<code>conflict</code>、<code>manual_required</code>、<code>duplicate</code> 和 <code>not_implemented</code>。未实现属于能力结果，不得伪装为提案已经创建。</p>
+<h2 id="会话与请求执行">8 会话与请求执行</h2>
+<h3 id="会话状态">会话状态</h3>
+<p>推荐状态保存范围、时间、精力、体验、排除项和已展示候选。攻略状态保存游戏、版本、当前背景、提示深度、剧透边界、已展示内容及尝试。条件均按会话隔离；同一用户的建议队列跨推荐会话共享。</p>
+<p>上下文最多包含最近 10 条用户和助手消息，含本轮用户消息且不重复拼接；系统提示与工具结果不计为这 10 条。早先确认的条件留在任务状态中。默认不把整个游戏库或所有个人记录发送给模型；个人资料经工具按需查询。</p>
+<h3 id="请求生命周期">请求生命周期</h3>
+<figure class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 520" role="img" aria-label="请求状态与终态" style="font-family:Microsoft YaHei,PingFang SC,sans-serif;fill:#243442">
+<title>
+请求状态与终态
+</title>
+<defs><marker id="arrow-1100-520" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="#718096"/></marker></defs> <rect width="1100" height="520" rx="12" fill="#ffffff"/><polyline points="205,225 320,225" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1100-520)"/><polyline points="510,225 600,225 600,40" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round"/><polyline points="600,225 600,440" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round"/><polyline points="600,42 720,42" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1100-520)"/><rect x="720" y="15" width="330" height="54" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="885.0" y="42.0" text-anchor="middle" dominant-baseline="middle" font-size="16">succeeded 正式结果已提交</text><polyline points="600,118 720,118" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1100-520)"/><rect x="720" y="91" width="330" height="54" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="885.0" y="118.0" text-anchor="middle" dominant-baseline="middle" font-size="16">awaiting_input 本轮澄清完成</text><polyline points="600,194 720,194" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1100-520)"/><rect x="720" y="167" width="330" height="54" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="885.0" y="194.0" text-anchor="middle" dominant-baseline="middle" font-size="16">failed 执行失败</text><polyline points="600,270 720,270" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1100-520)"/><rect x="720" y="243" width="330" height="54" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="885.0" y="270.0" text-anchor="middle" dominant-baseline="middle" font-size="16">cancelled 用户取消</text><polyline points="600,346 720,346" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1100-520)"/><rect x="720" y="319" width="330" height="54" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="885.0" y="346.0" text-anchor="middle" dominant-baseline="middle" font-size="16">superseded 被新请求替代</text><polyline points="600,422 720,422" fill="none" stroke="#718096" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-1100-520)"/><rect x="720" y="395" width="330" height="54" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="885.0" y="422.0" text-anchor="middle" dominant-baseline="middle" font-size="16">interrupted 服务重启中断</text><rect x="15" y="195" width="190" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="110.0" y="225.0" text-anchor="middle" dominant-baseline="middle" font-size="16">queued 等待执行</text><rect x="320" y="195" width="190" height="60" rx="10" fill="#f3f8f6" stroke="#72978a" stroke-width="1.5"/><text x="415.0" y="225.0" text-anchor="middle" dominant-baseline="middle" font-size="16">running 正在执行</text><text x="345" y="490" text-anchor="middle" font-size="15" fill="#4b5f70">等待执行的请求也可取消、被替代或在服务重启后中断</text>
+</svg>
+<figcaption>
+请求状态与终态
+</figcaption>
+</figure>
+<p><code>awaiting_input</code> 表示本轮已返回澄清问题；用户补充后创建新的请求，延续同一会话。<code>succeeded</code> 表示结果已提交，不等于画像修改已保存。</p>
+<ol type="1">
+<li>校验主体、会话归属、AI 外发同意及对应 Agent 能力。未接入时直接返回 <code>501</code>，不创建看似正在执行的任务。</li>
+<li>根据 <code>client_request_id</code> 去重。相同编号和输入返回已有请求；同编号但输入不同返回 <code>409 IDEMPOTENCY_CONFLICT</code>。</li>
+<li>会话已有活动请求时默认返回冲突；显式 <code>replace_active=true</code> 才在事务中把旧请求设为 <code>superseded</code> 并启动新请求。</li>
+<li>宿主在事务外运行适配器；Agent 根据同一截止时间和预算约束执行工具调用。</li>
+<li>完成后再次检查请求、用户和会话状态；进行结构校验，并在短事务中保存正式结果及相关批次。</li>
+<li>前端仅接受当前活动请求的运行事件；迟到的旧结果不能覆盖新页面或更新队列。</li>
+</ol>
+<p>关闭浏览器连接不等于取消。取消需要独立接口，先更新数据库状态，再通知执行任务停止；即使外部请求无法及时中止，其返回值也不能越过提交检查。</p>
+<p>SSE 事件包含 <code>request_id</code>、单调递增的 <code>event_id</code> 和事件类型。重连通过 <code>Last-Event-ID</code> 尝试恢复；运行缓存不可恢复时改查请求状态。临时会话上下文已经失效则返回 <code>CONTEXT_EXPIRED</code>，不重新执行一个已成功的请求。</p>
+<h2 id="推荐批次与建议队列">9 推荐批次与建议队列</h2>
+<p>推荐算法由预留模块提供，队列规则由本次业务后端实现。只有当前有效请求产生且成功提交的<strong>新推荐批次</strong>可以更新队列。</p>
+<p>新队列由“新批次中按展示顺序去重的游戏”与“旧队列中未出现在新批次的游戏”拼接而成。例如旧队列为 A、B、C，新批次为 C、D，结果为 C、D、A、B。</p>
+<p>提交时依次锁定请求和用户队列行，检查取消状态与批次唯一性，读取最新顺序并重排。调整位置时先删除该用户旧位置集合，再插入新位置集合，避免逐行交换违反位置唯一约束；全部修改在同一事务内完成。重复提交同一批次只返回原结果，不重排。</p>
+<table>
+<thead>
+<tr class="header">
+<th>操作或状态</th>
+<th>队列变化</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>成功的新推荐、成功的换一批</td>
+<td>应用一次新顺序</td>
+</tr>
+<tr class="even">
+<td>比较、解释、反馈、查看攻略</td>
+<td>不变</td>
+</tr>
+<tr class="odd">
+<td>打开旧聊天、读取历史批次、SSE 重连</td>
+<td>不变</td>
+</tr>
+<tr class="even">
+<td>无候选、澄清、失败、取消、被替代</td>
+<td>不变</td>
+</tr>
+<tr class="odd">
+<td>多会话同时成功</td>
+<td>按实际提交顺序串行应用</td>
+</tr>
+</tbody>
+</table>
+<p>队列可以包含身份明确的库外游戏，不会因此创建拥有关系。首页默认顺序先投影出队列内本人已拥有、未隐藏且未归档的游戏，再按名称和稳定 ID 展示其他符合条件的库条目。手动按名称或时长排序仅改变当前视图，不修改建议队列。</p>
+<p>为避免用户正文已删除后留下可还原聊天的推荐理由，队列只保存游戏、位置、时间和批次引用。会话删除或保留期到期时清除批次正文与明细，仅在仍有队列引用时保留无正文的最小批次标识；解除全部引用后可一并清理。删除账户时这些记录全部进入清理范围。</p>
+<h2 id="前端页面与交互">10 前端页面与交互</h2>
+<p>前端保留阶段二原型的 Steam 风格游戏库布局。参考 HTML 内嵌截图作为视觉依据，不依赖上一级目录的独立原型文件。</p>
+<table>
+<thead>
+<tr class="header">
+<th>页面</th>
+<th>实现内容</th>
+<th>未接入时的行为</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>登录和注册</td>
+<td>本地账号表单、校验和错误提示</td>
+<td>与 Steam 关联分开</td>
+</tr>
+<tr class="even">
+<td>游戏库首页</td>
+<td>封面网格、搜索筛选、建议排序、三行预览和展开</td>
+<td>空库可直接补录或导入</td>
+</tr>
+<tr class="odd">
+<td>游戏详情</td>
+<td>名称、拥有状态、平台图片、累计时长、来源和攻略入口</td>
+<td>个人记录区域显示模块未接入</td>
+</tr>
+<tr class="even">
+<td>添加与导入</td>
+<td>手动补录、Steam 关联状态、导入进度、数量和重试</td>
+<td>真实服务未配置时说明配置缺失</td>
+</tr>
+<tr class="odd">
+<td>推荐聊天</td>
+<td>范围和时间条件、消息列表、多会话、结果卡片与取消</td>
+<td>会话可管理；生成入口提示 Agent 未接入</td>
+</tr>
+<tr class="even">
+<td>攻略聊天</td>
+<td>游戏上下文、问题、帮助深度、剧透范围和来源区域</td>
+<td>同上；不展示预设答案</td>
+</tr>
+<tr class="odd">
+<td>个人中心</td>
+<td>账户、Steam、AI 外发同意、保留设置、导出与删除</td>
+<td>画像、审核、管理模式、历史只保留接入入口和不可用提示</td>
+</tr>
+</tbody>
+</table>
+<p>首页固定保留“找一款游戏”和“添加游戏”两张入口卡片，均不参与数据排序或搜索。默认展示三行，行内卡片数随宽度调整；展开和搜索作用于全部符合条件的游戏。</p>
+<p>推荐结果可携带游戏和必要背景进入独立攻略会话。点击这一入口不把临时条件写入画像，也不把游戏标记为已游玩。</p>
+<p>页面区分加载中、空结果、未接入、配置缺失、网络失败和权限失效。操作失败保留尚未提交的输入；不能将失败响应转换为空列表。核心表单与操作支持键盘、可见焦点和文字状态，普通文本对比度目标至少 4.5:1。</p>
+<h2 id="账户安全与隐私">11 账户安全与隐私</h2>
+<h3 id="登录和访问控制">登录和访问控制</h3>
+<p>本地账户采用服务端会话，浏览器通过 <code>HttpOnly</code>、<code>SameSite=Lax</code> Cookie 携带随机凭证，生产环境启用 <code>Secure</code>。密码使用 Argon2 哈希，具体库及参数在实现时固定；密码哈希方式参考 <a href="https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/#password-hashing">FastAPI 官方安全说明</a>。</p>
+<p>写接口检查 CSRF Token 和允许的来源。登录后轮换会话凭证，退出和账户删除立即撤销会话。登录、注册和昂贵外部操作有频率限制。前端不保存 Steam API Key，不在 localStorage 存放登录凭证。</p>
+<p>每次按当前主体过滤资源，并检查请求内关联的游戏、会话、批次和证据引用。对不可见资源统一返回 <code>404</code>，避免泄露其他用户是否拥有该记录。日志不记录密码、Cookie、API Key、完整 Steam 回调参数和聊天正文。</p>
+<h3 id="三类独立授权">三类独立授权</h3>
+<ul>
+<li>Steam 关联确认身份，读取范围仍受平台可见性限制。</li>
+<li>AI 外发同意控制是否可以向模型及检索服务发送本轮必要内容。</li>
+<li>个人信息管理策略控制哪些修改手动处理、审核或自动应用，由预留画像模块实现。</li>
+</ul>
+<p>任何一项授权不能替代另外两项。首次运行 Agent 前展示外发范围；未经同意，宿主不启动外部模型或搜索调用。</p>
+<h3 id="保留和删除">保留和删除</h3>
+<p>按 <code>ref</code> 内 SRS 的保留要求，默认不跨登录会话保存正文；用户可选择保存 30 天。实现采用以下明确规则：</p>
+<table>
+<thead>
+<tr class="header">
+<th>数据</th>
+<th>保存方式与清理</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>默认临时聊天</td>
+<td>正文、任务条件和事件正文仅保存在进程内，并按用户和登录会话隔离；退出、过期或重启后失效</td>
+</tr>
+<tr class="even">
+<td>选择保存的聊天</td>
+<td>正文、状态和来源必要片段持久化，统一设置 30 天到期时间；可提前删除</td>
+</tr>
+<tr class="odd">
+<td>临时会话元数据</td>
+<td>只保存运行编号、类型、状态和通用标题；不持久化从正文生成的摘要、标题或条件</td>
+</tr>
+<tr class="even">
+<td>访问与运行日志</td>
+<td>保留 30 天；记录状态、耗时、计数和错误码，不记录敏感正文</td>
+</tr>
+<tr class="odd">
+<td>游戏库与队列</td>
+<td>保留至用户修改、归档或删除账户；保留必要的来源时间</td>
+</tr>
+<tr class="even">
+<td>个人画像与修改历史</td>
+<td>由预留模块实现相同的导出、删除与生命周期契约</td>
+</tr>
+<tr class="odd">
+<td>导出文件</td>
+<td>仅本人可下载，短期有效，到期删除，不提供永久公开链接</td>
+</tr>
+<tr class="even">
+<td>账户删除</td>
+<td>立即禁止新任务、撤销会话并使运行任务失效；在线个人数据 7 天内清除</td>
+</tr>
+<tr class="odd">
+<td>备份</td>
+<td>最长保留 30 天；恢复后先重放删除清单，再开放业务</td>
+</tr>
+</tbody>
+</table>
+<p>退出会话后不可恢复默认临时聊天，因此不承诺临时会话的重启恢复。将临时聊天改为保存模式时，需要用户主动选择，并只保存仍存在的上下文。</p>
+<p>会话删除立即使相关请求不可提交并清除正文、条件、结果和缓存。导出清单标明包含的数据域与未接入模块，不能声称导出了不存在的画像实现。未来启用画像模块时，其生命周期接口必须先通过验证；模块数据无法清理时，账户删除任务保持可重试状态，不报告完全清除。</p>
+<h2 id="配置与部署">12 配置与部署</h2>
+<p>预期工程结构如下，目录是后续编码安排，不表示已实现：</p>
+<pre class="text"><code>code/
+  ref/
+  docs/
+  frontend/
+    src/app/
+    src/features/
+    src/api/
+    src/components/
+  backend/
+    app/api/
+    app/accounts/
+    app/library/
+    app/steam/
+    app/conversations/
+    app/tasks/
+    app/recommendations/
+    app/privacy/
+    app/integrations/contracts/
+    app/integrations/unimplemented/
+    app/core/
+    migrations/
+    tests/
+  deploy/
+  compose.yaml
+  .env.example</code></pre>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>配置项</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>APP_MODE</code></td>
+<td><code>real</code> 或 <code>demo</code>；决定数据环境和 Steam 适配器</td>
+</tr>
+<tr class="even">
+<td><code>PUBLIC_BASE_URL</code></td>
+<td>规范站点地址，用于固定 OpenID 回调与来源校验</td>
+</tr>
+<tr class="odd">
+<td><code>DATABASE_URL</code></td>
+<td>PostgreSQL 连接，仅后端使用</td>
+</tr>
+<tr class="even">
+<td><code>SESSION_SECRET</code></td>
+<td>会话相关签名与校验用途的服务端密钥</td>
+</tr>
+<tr class="odd">
+<td><code>STEAM_WEB_API_KEY</code></td>
+<td>管理员配置的 Steam Web API Key</td>
+</tr>
+<tr class="even">
+<td><code>STEAM_HTTP_TIMEOUT_SECONDS</code></td>
+<td>Steam 请求超时，初始可设 15 秒，有限重试共用导入截止时间</td>
+</tr>
+<tr class="odd">
+<td><code>STEAM_IMPORT_DEADLINE_SECONDS</code></td>
+<td>导入任务总时限，初始可设 60 秒，压测后调整</td>
+</tr>
+<tr class="even">
+<td><code>RECOMMENDATION_PROVIDER</code>、<code>GUIDE_PROVIDER</code>、<code>PROFILE_PROVIDER</code></td>
+<td>首版默认 <code>unimplemented</code></td>
+</tr>
+<tr class="odd">
+<td><code>CHAT_RETENTION_DAYS</code></td>
+<td>保存模式正文保留天数，默认 30</td>
+</tr>
+<tr class="even">
+<td><code>LOG_RETENTION_DAYS</code>、<code>BACKUP_RETENTION_DAYS</code></td>
+<td>日志与备份保留天数，默认 30</td>
+</tr>
+</tbody>
+</table>
+<p>缺少 Steam Key 时，真实关联可独立验证，导入返回 <code>STEAM_NOT_CONFIGURED</code>；不能自动生成示例导入结果。正式配置需要管理员提供 Key 和可访问的规范回调地址，无须在设计阶段提交这些凭据。</p>
+<p>目标部署运行 <code>web</code>、<code>api</code>、<code>db</code> 三个容器。Caddy 提供 HTTPS 和 <code>/api</code> 转发，数据库不对公网开放。数据库数据与证书数据持久化；迁移由发布步骤执行，不由每个请求触发。</p>
+<p>提供存活和就绪检查、结构化日志、数据库日备份及恢复步骤。服务启动时处理遗留运行中任务；恢复演练目标为 RPO 24 小时、RTO 4 小时，达标情况以实际演练为准。</p>
+<p>API 进程运行轻量维护循环，定期扫描到期数据和未完成的清理任务；启动时也执行补偿扫描。删除任务按操作编号幂等重试，直至完成或暴露可处理错误；不能因进程重启就把账户删除标记为已完成。导出文件使用受控持久目录，不进入公开静态文件目录。</p>
+<h2 id="验证与验收">13 验证与验收</h2>
+<p>本次验证重点是可独立交付的业务与模块边界。画像算法、推荐质量、攻略正确性和剧透控制只有接入真实模块后才能验收。</p>
+<table>
+<thead>
+<tr class="header">
+<th>编号</th>
+<th>场景</th>
+<th>通过条件</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>V01</td>
+<td>注册、登录、退出与跨用户访问</td>
+<td>正常登录可用；退出立即失效；跨用户读取和关联全部拒绝</td>
+</tr>
+<tr class="even">
+<td>V02</td>
+<td>Steam 回调</td>
+<td>正常关联成功；伪造 SteamID、错误回调、过期状态和 nonce 重放均失败</td>
+</tr>
+<tr class="odd">
+<td>V03</td>
+<td>真实公开游戏库导入</td>
+<td>使用测试账户取得可见游戏并显示新增、更新、未变更、未解决与成功时间</td>
+</tr>
+<tr class="even">
+<td>V04</td>
+<td>私密、异常空、部分和超时响应</td>
+<td>原库、用户展示覆盖和个人记录接口边界保持完整；错误可识别</td>
+</tr>
+<tr class="odd">
+<td>V05</td>
+<td>重复及并发导入</td>
+<td>不产生重复条目；解除关联后旧任务不提交</td>
+</tr>
+<tr class="even">
+<td>V06</td>
+<td>游戏库操作</td>
+<td>补录、编辑、归档、搜索、筛选、排序和版本冲突正确</td>
+</tr>
+<tr class="odd">
+<td>V07</td>
+<td>三个预留模块</td>
+<td>能力状态准确；未接入返回 501；无假答案、假画像或假保存成功</td>
+</tr>
+<tr class="even">
+<td>V08</td>
+<td>消息窗口与会话隔离</td>
+<td>最多 10 条消息，任务条件独立；攻略绑定正确游戏</td>
+</tr>
+<tr class="odd">
+<td>V09</td>
+<td>取消、替代与重试</td>
+<td>取消先成立时无结果写入；旧请求不覆盖新请求；同编号不重复执行</td>
+</tr>
+<tr class="even">
+<td>V10</td>
+<td>推荐队列</td>
+<td>A B C 加 C D 得到 C D A B；批次只应用一次；并发按提交顺序处理</td>
+</tr>
+<tr class="odd">
+<td>V11</td>
+<td>首页和详情</td>
+<td>两个入口固定；默认三行；搜索覆盖全库；个人信息区域明确显示接入状态</td>
+</tr>
+<tr class="even">
+<td>V12</td>
+<td>保留、导出和删除</td>
+<td>临时正文不进入持久库；保存数据按期清理；账户删除后任务失效且恢复不复活</td>
+</tr>
+<tr class="odd">
+<td>V13</td>
+<td>示例与真实环境</td>
+<td>数据隔离、标识持续可见；真实接口故障不会返回示例结果</td>
+</tr>
+<tr class="even">
+<td>V14</td>
+<td>部署与恢复</td>
+<td>干净环境启动、迁移、重启、备份恢复及删除清单重放可执行</td>
+</tr>
+</tbody>
+</table>
+<p>核心业务用不调用真实外部服务的自动化测试覆盖，Steam 适配器另做小规模真实集成验证。请求竞态、队列幂等及数据库约束在 PostgreSQL 上验证，不用 SQLite 结果替代。</p>
+<p>普通读写沿用受控环境下 50 并发用户、每用户 1000 条库记录、p95 不超过 2 秒的测试基线。包含模型调用的推荐与攻略延迟、费用和来源质量属于后续 Agent 接入验收，不能用接口替身的速度宣称达标。原 SRS 的攻略 p95 20 秒、30 秒超时和调用费用指标保留为后续核验基线，按阶段二要求重新测量。</p>
+<h2 id="实施顺序与交付">14 实施顺序与交付</h2>
+<table>
+<thead>
+<tr class="header">
+<th>步骤</th>
+<th>交付内容</th>
+<th>完成依据</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>工程结构、配置、API 约定、数据库迁移、三个预留模块契约</td>
+<td>基础启动成功；OpenAPI 和类型一致；未接入状态可验证</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>账户、归属校验、游戏库和平台资料</td>
+<td>手工建库、持久保存、归档和搜索可演示</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Steam 关联、真实导入和独立示例模式</td>
+<td>真实测试账户导入通过；失败与重复场景通过</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>会话、任务运行宿主、取消、批次和队列</td>
+<td>借助测试适配器验证宿主业务；生产仍明确显示模块未接入</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>前端组件化及接口联调</td>
+<td>核心页面对接真实业务，预留模块入口状态正确</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>导出删除、部署、备份恢复和说明</td>
+<td>关键验收通过；交付启动文档、配置样例、测试与恢复记录</td>
+</tr>
+</tbody>
+</table>
+<p>后续编码交付包含前后端源码、数据库迁移、接口文档、三模块契约、部署配置、环境样例和关键测试。真实 Agent 的提示词、模型密钥、检索链路及画像业务实现不在本次交付中。</p>
+<p>当前范围与架构已具备开始编码所需的信息。真实 Steam 联调时再配置项目 Key、规范回调地址和测试账户；这些运行参数不阻塞本设计。</p>
+<p class="document-footer">ELYSIUM 首版实现设计 · 2026 年 11 月 27 日 · 与同目录 Markdown 文档对应</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,12 @@
+.venv
+.tools
+runtime
+.git
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/.pytest_cache
+ref
+.env
+.env.*
+test-results

@@ -1,0 +1,408 @@
+from __future__ import annotations
+
+import asyncio
+import json
+from collections import defaultdict, deque
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy import delete, select
+
+from .core import AppError, now, uid
+from .integrations.contracts import ExecutionContext, Subject
+from .models import (
+    ChatMessage,
+    ChatSession,
+    GameRef,
+    LibraryEntry,
+    QueueItem,
+    RecommendationBatch,
+    RecommendationItem,
+    SuggestedQueue,
+    TaskRequest,
+    TaskResult,
+    User,
+)
+from .schemas import AgentEvent, AgentResult, PersonalContextResult, Turn
+from .security import utc
+
+ACTIVE = {"queued", "running"}
+
+
+def get_chat(db, subject: Subject, session_id: str, *, lock=False) -> ChatSession:
+    statement = select(ChatSession).where(
+        ChatSession.id == session_id, ChatSession.user_id == subject.user_id
+    )
+    if lock:
+        statement = statement.with_for_update()
+    chat = db.scalar(statement)
+    if (
+        not chat
+        or utc(chat.expires_at) <= now()
+        or chat.retention == "session"
+        and chat.auth_session_id != subject.auth_session_id
+    ):
+        raise AppError(404, "NOT_FOUND", "找不到该会话")
+    return chat
+
+
+def get_request(db, subject: Subject, request_id: str, *, lock=False):
+    statement = select(TaskRequest).where(TaskRequest.id == request_id)
+    if lock:
+        statement = statement.with_for_update()
+    request = db.scalar(statement)
+    if not request:
+        raise AppError(404, "NOT_FOUND", "找不到该请求")
+    chat = get_chat(db, subject, request.session_id)
+    return request, chat
+
+
+def serialize_message(message):
+    return {
+        "id": message.id,
+        "role": message.role,
+        "content": message.content,
+        "request_id": message.request_id,
+        "created_at": message.created_at.isoformat(),
+    }
+
+
+class Runtime:
+    def __init__(self):
+        self.messages: dict[str, list[dict]] = defaultdict(list)
+        self.states: dict[str, dict] = defaultdict(dict)
+        self.results: dict[str, dict] = {}
+        self.events: dict[str, deque] = defaultdict(lambda: deque(maxlen=100))
+        self.sequences: dict[str, int] = defaultdict(int)
+        self.signals: dict[str, asyncio.Event] = {}
+        self.running: set[asyncio.Task] = set()
+        self.loop = None
+
+    def spawn(self, coroutine):
+        task = asyncio.create_task(coroutine)
+        self.running.add(task)
+        task.add_done_callback(self.running.discard)
+
+    def emit(self, request_id: str, event_type: str, data: dict):
+        self.sequences[request_id] += 1
+        event = {
+            "event_id": self.sequences[request_id],
+            "request_id": request_id,
+            "type": event_type,
+            "data": data,
+        }
+        self.events[request_id].append(event)
+        return event
+
+    def cancel(self, request_id: str):
+        signal = self.signals.get(request_id)
+        if signal:
+            if self.loop:
+                self.loop.call_soon_threadsafe(signal.set)
+            else:
+                signal.set()
+
+    def forget_chat(self, chat_id: str, request_ids: list[str]):
+        self.messages.pop(chat_id, None)
+        self.states.pop(chat_id, None)
+        for request_id in request_ids:
+            self.cancel(request_id)
+            self.results.pop(request_id, None)
+            self.events.pop(request_id, None)
+            self.sequences.pop(request_id, None)
+
+    async def stop(self):
+        for signal in self.signals.values():
+            signal.set()
+        for task in list(self.running):
+            task.cancel()
+        await asyncio.gather(*list(self.running), return_exceptions=True)
+
+
+def commit_batch(db, user_id: str, request: TaskRequest, result: AgentResult, state: dict) -> str:
+    if result.kind != "recommendation_batch":
+        return ""
+    batch_id = str(result.batch_id)
+    previous = db.get(RecommendationBatch, batch_id)
+    if previous:
+        if previous.user_id == user_id and previous.request_id == request.id:
+            return previous.id
+        raise AppError(409, "BATCH_ID_CONFLICT", "推荐批次编号已被使用")
+    queue = db.scalar(select(SuggestedQueue).where(SuggestedQueue.user_id == user_id).with_for_update())
+    if queue is None:
+        raise AppError(409, "QUEUE_UNAVAILABLE", "建议队列尚未初始化")
+    for candidate in result.candidates:
+        reference = db.get(GameRef, str(candidate.game_ref))
+        if not reference or reference.identity_status != "resolved":
+            raise AppError(422, "UNKNOWN_GAME_IDENTITY", "推荐结果包含未确认的游戏标识")
+        entry = db.scalar(
+            select(LibraryEntry).where(LibraryEntry.user_id == user_id, LibraryEntry.game_ref == reference.id)
+        )
+        actual_owned = bool(entry and entry.ownership == "owned")
+        if reference.id in state.get("excluded_game_refs", []):
+            raise AppError(422, "CANDIDATE_EXCLUDED", "换一批返回了本会话已经排除的候选")
+        if entry and entry.ownership != "unknown" and candidate.ownership != entry.ownership:
+            raise AppError(422, "OWNERSHIP_MISMATCH", "推荐结果的拥有状态与游戏库不一致")
+        if candidate.ownership == "owned" and not actual_owned:
+            raise AppError(422, "OWNERSHIP_MISMATCH", "推荐结果的拥有状态与游戏库不一致")
+        if state.get("scope", "library_only") == "library_only" and (
+            not actual_owned or entry.archived or entry.hidden
+        ):
+            raise AppError(422, "OUTSIDE_LIBRARY", "库内推荐包含不符合范围的游戏")
+    old = list(db.scalars(select(QueueItem).where(QueueItem.user_id == user_id).order_by(QueueItem.position)))
+    new_refs = [str(candidate.game_ref) for candidate in result.candidates]
+    remaining = [(item.game_ref, item.last_batch_id) for item in old if item.game_ref not in new_refs]
+    batch = RecommendationBatch(
+        id=batch_id, user_id=user_id, session_id=request.session_id, request_id=request.id
+    )
+    db.add(batch)
+    db.flush()
+    for candidate in result.candidates:
+        db.add(
+            RecommendationItem(
+                batch_id=batch.id,
+                game_ref=str(candidate.game_ref),
+                rank=candidate.rank,
+                ownership_at_result=candidate.ownership,
+            )
+        )
+    db.execute(delete(QueueItem).where(QueueItem.user_id == user_id))
+    db.flush()
+    for position, (game_ref, source_batch) in enumerate([(ref, batch.id) for ref in new_refs] + remaining):
+        db.add(QueueItem(user_id=user_id, game_ref=game_ref, position=position, last_batch_id=source_batch))
+    queue.revision += 1
+    queue.updated_at = now()
+    return batch.id
+
+
+class OwnedTools:
+    def __init__(self, app, subject: Subject, request_id: str):
+        self.app, self.subject, self.request_id = app, subject, request_id
+        self.calls = 0
+
+    def check(self):
+        self.calls += 1
+        if self.calls > 20:
+            raise AppError(429, "TOOL_BUDGET_EXCEEDED", "本轮资料查询次数达到上限")
+        with self.app.state.db.session() as db:
+            request, _ = get_request(db, self.subject, self.request_id)
+            user = db.get(User, self.subject.user_id)
+            if request.status not in ACTIVE or not user or user.status != "active":
+                raise AppError(409, "REQUEST_INACTIVE", "请求已结束")
+
+    async def query_library(self, query="", limit=20):
+        self.check()
+        from .library import entry_payload
+
+        with self.app.state.db.session() as db:
+            db.info["personal_info_available"] = self.app.state.providers.personal_info.available
+            entries = db.scalars(
+                select(LibraryEntry)
+                .where(
+                    LibraryEntry.user_id == self.subject.user_id,
+                    LibraryEntry.archived.is_(False),
+                    LibraryEntry.hidden.is_(False),
+                    LibraryEntry.display_name.icontains(query, autoescape=True),
+                )
+                .limit(max(1, min(limit, 20)))
+            )
+            return {"items": [entry_payload(db, entry) for entry in entries]}
+
+    async def get_game_info(self, game_ref: str):
+        self.check()
+        from .library import entry_payload
+
+        with self.app.state.db.session() as db:
+            db.info["personal_info_available"] = self.app.state.providers.personal_info.available
+            entry = db.scalar(
+                select(LibraryEntry).where(
+                    LibraryEntry.user_id == self.subject.user_id, LibraryEntry.game_ref == game_ref
+                )
+            )
+            if not entry:
+                return {"availability": "empty", "game_ref": game_ref}
+            return entry_payload(db, entry)
+
+    async def query_personal_context(self, scope, entry_id=None, categories=None):
+        self.check()
+        if entry_id:
+            from .security import owned_entry
+
+            with self.app.state.db.session() as db:
+                owned_entry(db, self.subject.user_id, entry_id)
+        provider = self.app.state.providers.personal_info
+        if not provider.available:
+            return PersonalContextResult(availability="not_implemented", reason="MODULE_NOT_IMPLEMENTED")
+        return await provider.query_context(self.subject, scope, entry_id, categories or [], 20)
+
+    async def propose_personal_update(self, proposal):
+        self.check()
+        if proposal.library_entry_id:
+            from .security import owned_entry
+
+            with self.app.state.db.session() as db:
+                owned_entry(db, self.subject.user_id, str(proposal.library_entry_id))
+        return await self.app.state.providers.personal_info.propose_update(self.subject, proposal)
+
+
+async def execute(app, subject: Subject, request_id: str, turn: Turn):
+    runtime = app.state.runtime
+    signal = asyncio.Event()
+    runtime.signals[request_id] = signal
+    try:
+        with app.state.db.session() as db:
+            request, chat = get_request(db, subject, request_id, lock=True)
+            if request.status != "queued":
+                return
+            request.status = "running"
+            saved = chat.retention == "saved_30d"
+            if saved:
+                history = list(
+                    db.scalars(
+                        select(ChatMessage)
+                        .where(ChatMessage.session_id == chat.id)
+                        .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+                        .limit(9)
+                    )
+                )
+                messages = [serialize_message(message) for message in reversed(history)]
+                state = dict(chat.state_json)
+            else:
+                if chat.id not in runtime.states:
+                    raise AppError(410, "CONTEXT_EXPIRED", "临时会话已失效，请新建会话")
+                messages = list(runtime.messages[chat.id][-9:])
+                state = dict(runtime.states[chat.id])
+            if turn.conditions:
+                state.update(turn.conditions.model_dump(mode="json"))
+            for key in ("help_depth", "spoiler_scope", "game_version", "background"):
+                value = getattr(turn, key)
+                if value is not None:
+                    state[key] = value
+            if turn.action == "replace":
+                state["excluded_game_refs"] = list(state.get("shown_game_refs", []))
+            if turn.feedback:
+                state["last_feedback"] = turn.feedback
+            current = {
+                "id": uid(),
+                "role": "user",
+                "content": turn.message,
+                "request_id": request_id,
+                "created_at": now().isoformat(),
+            }
+            messages.append(current)
+            context = ExecutionContext(
+                subject,
+                chat.id,
+                request_id,
+                now() + timedelta(seconds=30),
+                signal,
+                OwnedTools(app, subject, request_id),
+                tuple(messages),
+                state,
+                chat.game_ref,
+            )
+            provider = getattr(
+                app.state.providers, "recommendation" if chat.kind == "recommendation" else "guide"
+            )
+            db.commit()
+        runtime.emit(request_id, "status", {"status": "running"})
+        final = None
+        async with asyncio.timeout(30):
+            async for raw_event in provider.run(context, turn):
+                event = AgentEvent.model_validate(raw_event)
+                if signal.is_set():
+                    return
+                if event.type == "result":
+                    if final is not None:
+                        raise AppError(422, "DUPLICATE_AGENT_RESULT", "Agent 返回了多个最终结果")
+                    final = AgentResult.model_validate(event.data)
+                elif event.type == "error":
+                    raise AppError(503, "AGENT_FAILED", "Agent 执行失败，请稍后重试", retryable=True)
+                else:
+                    if len(json.dumps(event.data, ensure_ascii=False)) > 10000:
+                        raise AppError(422, "AGENT_EVENT_TOO_LARGE", "Agent 事件过大")
+                    runtime.emit(request_id, event.type, event.data)
+        if final is None:
+            raise AppError(503, "AGENT_NO_RESULT", "Agent 未返回最终结果")
+        if chat.kind == "guide" and final.kind == "recommendation_batch":
+            raise AppError(422, "INVALID_GUIDE_RESULT", "攻略不能更新推荐队列")
+        if turn.action not in {"recommend", "replace"} and final.kind == "recommendation_batch":
+            raise AppError(422, "INVALID_BATCH_ACTION", "本操作不能提交新的推荐批次")
+        result_payload = final.model_dump(mode="json")
+        with app.state.db.session() as db:
+            user = db.scalar(select(User).where(User.id == subject.user_id).with_for_update())
+            if not user or user.status != "active":
+                return
+            get_chat(db, subject, context.session_id, lock=True)
+            request, chat = get_request(db, subject, request_id, lock=True)
+            if request.status not in ACTIVE or signal.is_set():
+                return
+            effective_state = {**state, **final.state_patch}
+            # The model may not silently relax an explicit recommendation scope or spoiler boundary.
+            for field in ("scope", "available_minutes", "spoiler_scope"):
+                if field in state and effective_state.get(field) != state[field]:
+                    raise AppError(422, "CONSTRAINT_RELAXED", "Agent 试图修改已确认的限制条件")
+            if final.kind == "recommendation_batch":
+                commit_batch(db, user.id, request, final, effective_state)
+                shown = list(
+                    dict.fromkeys(
+                        state.get("shown_game_refs", [])
+                        + [str(candidate.game_ref) for candidate in final.candidates]
+                    )
+                )
+                effective_state["shown_game_refs"] = shown
+            assistant = {
+                "id": uid(),
+                "role": "assistant",
+                "content": final.content,
+                "request_id": request_id,
+                "created_at": now().isoformat(),
+            }
+            if chat.retention == "saved_30d":
+                db.add(
+                    TaskResult(
+                        request_id=request_id,
+                        result_kind=final.kind,
+                        payload=result_payload,
+                        expires_at=chat.expires_at,
+                    )
+                )
+                for message in (current, assistant):
+                    db.add(
+                        ChatMessage(
+                            id=message["id"],
+                            session_id=chat.id,
+                            request_id=request_id,
+                            role=message["role"],
+                            content=message["content"],
+                            expires_at=chat.expires_at,
+                        )
+                    )
+                chat.state_json = effective_state
+            request.status = "awaiting_input" if final.kind == "clarification" else "succeeded"
+            request.finished_at, request.last_event_seq = now(), runtime.sequences[request_id] + 1
+            db.commit()
+        # Never resurrect a temporary context after logout/deletion raced with commit.
+        if not saved and chat.id in runtime.states:
+            runtime.messages[chat.id].extend([current, assistant])
+            runtime.states[chat.id] = effective_state
+            runtime.results[request_id] = result_payload
+        runtime.emit(request_id, "result", result_payload)
+    except asyncio.CancelledError:
+        raise
+    except Exception as error:
+        code = (
+            error.code
+            if isinstance(error, AppError)
+            else "AGENT_TIMEOUT"
+            if isinstance(error, TimeoutError)
+            else "AGENT_INVALID_OUTPUT"
+        )
+        with app.state.db.session() as db:
+            request = db.scalar(select(TaskRequest).where(TaskRequest.id == request_id).with_for_update())
+            if request and request.status in ACTIVE:
+                request.status, request.error_code, request.finished_at = "failed", code, now()
+                db.commit()
+                runtime.emit(request_id, "error", {"code": code, "message": "本轮未完成，已保留此前记录"})
+    finally:
+        runtime.signals.pop(request_id, None)
