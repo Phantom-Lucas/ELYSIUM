@@ -17,6 +17,7 @@ PRIVATE_DIRS = {".git", ".tools", ".venv", "venv", "runtime", "release", "ref", 
                 "test-results", "coverage", "htmlcov"}
 PRIVATE_SUFFIXES = {".dump", ".backup", ".bak", ".db", ".sqlite", ".sqlite3", ".log", ".pem",
                     ".key", ".p12", ".pfx", ".pyc", ".swp", ".swo", ".tmp", ".temp"}
+LOCAL_DOCUMENTS = {"docs/ELYSIUM_首版实现设计.md", "docs/ELYSIUM_首版实现设计.html", "docs/实现与验证.md"}
 PATTERNS = {
     "private key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
     "GitHub credential": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,})\b"),
@@ -64,6 +65,7 @@ def check_files(names):
             continue
         if (any(part.lower() in PRIVATE_DIRS or part.endswith(".egg-info") for part in path.parts)
             or path.suffix.lower() in PRIVATE_SUFFIXES
+            or path.as_posix() in LOCAL_DOCUMENTS
             or source.name.startswith(".env") and source.name != ".env.example"):
             problems.append((name, "private file must not be staged"))
             continue

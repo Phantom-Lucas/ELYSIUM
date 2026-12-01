@@ -33,6 +33,10 @@ runtime/
 release/
 # Reference material stays local, including the original UI HTML.
 /ref/
+# Local design drafts and implementation/verification records
+/docs/ELYSIUM_首版实现设计.md
+/docs/ELYSIUM_首版实现设计.html
+/docs/实现与验证.md
 *.dump
 *.backup
 *.bak
