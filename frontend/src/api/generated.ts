@@ -810,6 +810,9 @@ export interface components {
             candidates?: components["schemas"]["Candidate"][];
             /** Evidence */
             evidence?: components["schemas"]["EvidenceRef"][];
+            guide?: components["schemas"]["GuideAnswer"] | null;
+            /** Personal Updates */
+            personal_updates?: components["schemas"]["PersonalUpdateNotice"][];
             /** State Patch */
             state_patch?: {
                 [key: string]: unknown;
@@ -912,6 +915,33 @@ export interface components {
             /** Retention */
             retention?: ("session" | "saved_30d") | null;
         };
+        /** ConversationMessage */
+        ConversationMessage: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Personal Updates */
+            personal_updates?: components["schemas"]["PersonalUpdateNotice"][];
+        };
         /** Credentials */
         Credentials: {
             /** Username */
@@ -972,6 +1002,37 @@ export interface components {
              * @default
              */
             applicability: string;
+        };
+        /** GuideAnswer */
+        GuideAnswer: {
+            /** Steps */
+            steps: components["schemas"]["GuideStep"][];
+            /**
+             * Depth
+             * @enum {string}
+             */
+            depth: "hint" | "detailed" | "solution";
+            /**
+             * Spoiler Scope
+             * @enum {string}
+             */
+            spoiler_scope: "current_progress" | "current_game" | "unrestricted";
+            /** Game Version */
+            game_version: string | null;
+            /** Mode */
+            mode: string | null;
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+        };
+        /** GuideStep */
+        GuideStep: {
+            /** Text */
+            text: string;
+            /** Source Ids */
+            source_ids: string[];
         };
         /** LibraryAnalysisResponse */
         LibraryAnalysisResponse: {
@@ -1043,6 +1104,13 @@ export interface components {
             expected_revision: number;
             /** Locked */
             locked: boolean;
+        };
+        /** MessagePage */
+        MessagePage: {
+            /** Items */
+            items: components["schemas"]["ConversationMessage"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** PersonalChange */
         PersonalChange: {
@@ -1197,6 +1265,23 @@ export interface components {
              * @enum {string}
              */
             status: "pending_review" | "applied" | "rejected" | "conflict" | "manual_required";
+        };
+        /** PersonalUpdateNotice */
+        PersonalUpdateNotice: {
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "global" | "game";
+            /** Categories */
+            categories: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_review" | "applied" | "conflict" | "unavailable";
+            /** Proposal Id */
+            proposal_id?: string | null;
         };
         /** PolicyUpdate */
         PolicyUpdate: {
@@ -1439,6 +1524,8 @@ export interface components {
             game_version?: string | null;
             /** Background */
             background?: string | null;
+            /** Use Personal Record */
+            use_personal_record?: boolean | null;
             /** Feedback */
             feedback?: {
                 [key: string]: unknown;
@@ -5128,7 +5215,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MessagePage"];
                 };
             };
             /** @description 请求状态无效 */

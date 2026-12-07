@@ -1,3 +1,5 @@
+import type { components } from "./generated";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -133,13 +135,7 @@ export interface Chat {
   revision: number;
   context_available: boolean;
 }
-export interface Message {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  request_id: string;
-  created_at: string;
-}
+export type Message = components["schemas"]["ConversationMessage"];
 export interface ImportJob {
   id: string;
   status: string;

@@ -6,6 +6,7 @@ type Schema = components["schemas"];
 type Context = Schema["PersonalContextResult"];
 type Proposal = Schema["PersonalProposal"];
 type Policy = Schema["PersonalPolicy"];
+const conversationCategories = ["玩法偏好", "游玩习惯", "游玩状态", "当前章节", "当前进度", "当前目标", "玩法倾向"];
 
 // The original sample labels are not persistent identifiers. Use valid, fixed
 // UUIDs only while showing the unavailable module's fixtures; live data uses
@@ -17,7 +18,7 @@ function portId(id: string) {
   return `${prefix}-0000-4000-8000-${sample[2].padStart(12, "0")}`;
 }
 
-function text(value: unknown): string {
+export function personalValueText(value: unknown): string {
   if (value == null) return "";
   if (typeof value === "string") return value;
   if (typeof value === "object" && "text" in value)
@@ -62,7 +63,7 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
     const values: ViewItem[] = (result.items || []).map((value) => ({
       id: value.item_id,
       category: value.category,
-      text: text(value.value),
+      text: personalValueText(value.value),
       locked: value.locked,
       revision: value.revision,
       updatedAt: value.updated_at,
@@ -89,8 +90,10 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
       id: value.proposal_id,
       target: value.target === "global" ? "profile" : target(value.library_entry_id),
       category: value.operations.length === 1 ? value.operations[0].category || "个人信息" : "多项变更",
-      text: value.operations.map((op) => text(op.after)).join("；"),
-      before: value.operations.map((op) => text(op.before)).join("；"),
+      text: value.operations.map((op) => value.operations.length === 1
+        ? personalValueText(op.after) : `${op.category || "个人信息"} · ${personalValueText(op.after) || "移除"}`).join("；"),
+      before: value.operations.map((op) => value.operations.length === 1
+        ? personalValueText(op.before) : `${op.category || "个人信息"} · ${personalValueText(op.before) || "空"}`).join("；"),
       evidence: (value.evidence_refs || []).map((source) => source.excerpt).filter(Boolean).join("；"),
       status: value.status === "pending_review" ? "待审核" : value.status,
       raw: value,
@@ -104,10 +107,10 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
     policies.clear();
     for (const value of result.items || []) policies.set(value.category, value);
     const master = policies.get("*")?.mode || "manual";
-    view.state.mode = master === "manual" ? "自己管理" : master === "automatic" ? "AI 管理" : "部分 AI 管理";
+    view.state.mode = { manual: "自己管理", review: "审核后更新", automatic: "AI 管理", per_category: "部分 AI 管理" }[master];
     const labels = { manual: "仅手动", review: "审核后采用", automatic: "自动采用", per_category: "审核后采用" };
     view.state.rules = Object.fromEntries(
-      [...new Set([...Object.keys(view.state.rules), ...policies.keys()])]
+      [...new Set([...conversationCategories, ...policies.keys()])]
         .filter((category) => category !== "*")
         .map((category) => [category, labels[policies.get(category)?.mode || "manual"]]),
     );
@@ -170,18 +173,22 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
         throw new Error(`提案未完成：${result.status}。请刷新后核对。`);
       await refresh(proposal?.target);
     },
-    async editAndAccept(id: string, value: string) {
+    async editAndAccept(id: string, values: FormData) {
       const proposal = view.proposals.find((entry) => entry.id === id);
       if (!proposal) throw new Error("提案已不在当前列表，请刷新后重试。");
-      if (proposal.raw && proposal.raw.operations.length !== 1)
-        throw new Error("此提案包含多个操作，请通过接口逐项编辑后再审核。");
-      const operation = proposal.raw?.operations[0];
+      const operations = proposal.raw?.operations || [{
+        operation_id: crypto.randomUUID(), op: "replace", item_id: portId(proposal.item || "p1"),
+        category: proposal.category, after: proposal.text,
+      } as const];
       const changed = await patch<Schema["ProposalOutcome"]>(`/personal-info/proposals/${portId(id)}`, {
         proposal_revision: proposal.raw?.proposal_revision ?? 1,
-        operations: [{
-          ...(operation || { operation_id: crypto.randomUUID(), op: "replace", item_id: portId(proposal.item || "p1"), category: proposal.category }),
-          after: operation?.after && typeof operation.after === "object" ? { ...operation.after, text: value } : value,
-        }],
+        operations: operations.map((operation) => {
+          if (operation.op === "remove") return operation;
+          const value = String(values.get(operations.length === 1 ? "text" : operation.operation_id) || "").trim();
+          if (value === personalValueText(operation.after)) return operation;
+          return { ...operation, after: operation.after && typeof operation.after === "object"
+            ? { ...operation.after, text: value } : value };
+        }),
       });
       if (changed.status !== "pending_review") throw new Error(`提案修改未完成：${changed.status}`);
       const result = await post<Schema["ProposalOutcome"]>(`/personal-info/proposals/${portId(id)}/review`, {

@@ -19,7 +19,7 @@ import fixtures from "./games.json";
 import { personalInfoClient } from "./personal-info";
 import { enhanceLibraryUI, enhanceLibraryVisibility, readGameImage } from "./library-ui";
 import { createPrivacyUI } from "./privacy-ui";
-import { enhancePersonalRecords } from "./personal-record-ui";
+import { enhancePersonalRecords, renderConversationPersonalInfo } from "./personal-record-ui";
 import type { ImageNotice } from "./library-ui";
 import { enhanceSteamUI } from "./steam-ui";
 import type { SteamKeyNotice } from "./steam-ui";
@@ -28,6 +28,7 @@ import {
   renderLibraryAnalysis, renderRecommendationChat, renderRecommendationProgress,
 } from "./recommendation-ui";
 import type { LibraryAnalysis } from "./recommendation-ui";
+import { guideDepthLabels, renderGuideChat, renderGuideProgress } from "./guide-ui";
 
 /** Original HTML presentation, with service calls kept outside the templates. */
 export function mountReferenceApp(root: HTMLElement) {
@@ -228,6 +229,17 @@ export function mountReferenceApp(root: HTMLElement) {
     if (user && view.state.page === "recommend" && capabilities?.modules.recommendation.available) {
       const chat = view.current();
       if (chat) renderRecommendationChat(root, chat, user.settings.ai_context_consent);
+    }
+    if (user && view.state.page === "guide" && capabilities?.modules.guide.available) {
+      const chat = view.current();
+      if (chat) renderGuideChat(root, chat, user.settings.ai_context_consent);
+    }
+    if (capabilities?.modules.personal_info.available && (
+      view.state.page === "recommend" && capabilities.modules.recommendation.available
+      || view.state.page === "guide" && capabilities.modules.guide.available
+    )) {
+      const chat = view.current();
+      if (chat) renderConversationPersonalInfo(root, chat);
     }
     applyPendingForms();
   }
@@ -488,6 +500,14 @@ export function mountReferenceApp(root: HTMLElement) {
       }
     }
   }
+  function draftChat(type: "rec" | "guide", gameId?: string): ViewChat {
+    const chat = view.newChat(type, gameId);
+    if (type === "guide" && capabilities?.modules.guide.available) {
+      chat.useRecord = false;
+      chat.background = "";
+    }
+    return chat;
+  }
   function uiChat(value: Chat): ViewChat {
     const cached = view.chats.find((chat) => chat.serverId === value.id);
     const target = view.games.find(
@@ -495,7 +515,7 @@ export function mountReferenceApp(root: HTMLElement) {
     );
     return (
       cached || {
-        ...view.newChat(
+        ...draftChat(
           value.kind === "recommendation" ? "rec" : "guide",
           target?.id,
         ),
@@ -519,8 +539,30 @@ export function mountReferenceApp(root: HTMLElement) {
       `/chat-sessions/${chat.serverId}/messages`,
     );
     if (disposed) return;
-    chat.messages = result.items.map((value) => ({ role: value.role, text: value.content }));
+    chat.messages = result.items.map((value) => ({
+      role: value.role, text: value.content, requestId: value.request_id,
+      personalUpdates: value.personal_updates,
+    }));
     chat.recommendationCandidates = [];
+    if (chat.type === "guide" && capabilities?.modules.guide.available) {
+      chat.guideResults = Object.fromEntries(
+        Object.entries(chat.guideResults || {}).filter(([id]) => result.items.some((item) => item.request_id === id)),
+      );
+      if (restore) {
+        const replies = result.items.filter((item) => item.role === "assistant" && item.request_id).slice(-3);
+        for (const reply of replies) {
+          if (chat.guideResults[reply.request_id]) continue;
+          try {
+            const task = await api<{ result: AgentResult | null }>(`/requests/${reply.request_id}`);
+            if (disposed) return;
+            if (task.result?.guide) chat.guideResults[reply.request_id] = task.result;
+          } catch (error) {
+            if (!(error instanceof ApiError && [404, 410].includes(error.status))) throw error;
+          }
+        }
+      }
+      return;
+    }
     if (chat.type !== "rec" || !capabilities?.modules.recommendation.available) return;
     if (restore && !chat.recommendationBatch) {
       const replies = result.items.filter((item) => item.role === "assistant" && item.request_id).slice(-3).reverse();
@@ -565,7 +607,7 @@ export function mountReferenceApp(root: HTMLElement) {
           value.type === type && (type === "rec" || value.game === targetId),
       );
     if (!chat) {
-      chat = view.newChat(type, type === "guide" ? targetId : undefined);
+      chat = draftChat(type, type === "guide" ? targetId : undefined);
       view.chats.push(chat);
     }
     if (type === "rec") view.activeRec = chat.id;
@@ -598,6 +640,7 @@ export function mountReferenceApp(root: HTMLElement) {
       chat.reasons[game.id] = candidate.reason;
     }
     chat.messages[index] = {
+      ...chat.messages[index],
       role: "assistant",
       text: result.content,
       kind: "results",
@@ -607,8 +650,9 @@ export function mountReferenceApp(root: HTMLElement) {
   async function send(text: string, action?: string) {
     const chat = view.current();
     if (!chat || !text.trim() || chat.pending) return;
-    if (chat.type === "rec" && capabilities?.modules.recommendation.available && !user?.settings.ai_context_consent) {
-      notify("请先在推荐页同意 AI 授权。");
+    const available = capabilities?.modules[chat.type === "rec" ? "recommendation" : "guide"].available;
+    if (available && !user?.settings.ai_context_consent) {
+      notify(`请先在${chat.type === "rec" ? "推荐" : "攻略"}页同意 AI 授权。`);
       return;
     }
     if (!chat.serverId) {
@@ -659,7 +703,9 @@ export function mountReferenceApp(root: HTMLElement) {
             }
           : {
               background: chat.background,
-              help_depth: (
+              use_personal_record: chat.useRecord,
+              game_version: chat.gameVersion,
+              help_depth: action === "deepen" || action === "expand_existing" ? undefined : (
                 {
                   给个方向: "hint",
                   具体步骤: "detailed",
@@ -669,14 +715,15 @@ export function mountReferenceApp(root: HTMLElement) {
               spoiler_scope:
                 chat.spoiler === "本题允许涉及后续"
                   ? "unrestricted"
-                  : "current_progress",
+                  : chat.spoiler === "仅讨论本题，不涉及后续" ? "current_game" : "current_progress",
+              feedback: action === "feedback" ? { outcome: "ineffective" } : undefined,
             }),
       });
     } catch (error) {
       if (error instanceof ApiError && error.status === 501)
         notify(
-          chat.type === "rec" && capabilities?.library_analysis
-            ? "推荐需要后端配置模型和 Tavily 搜索。"
+          capabilities?.library_analysis
+            ? `${chat.type === "rec" ? "推荐" : "攻略"}需要后端配置模型和 Tavily 搜索。`
             : `${chat.type === "rec" ? "推荐" : "攻略"} Agent 仅预留接口，尚未接入。`,
         );
       else throw error;
@@ -684,6 +731,8 @@ export function mountReferenceApp(root: HTMLElement) {
     }
     chat.pending = true;
     chat.recommendationProgress = [];
+    chat.guideProgress = [];
+    const sentDepth = chat.depth;
     chat.requestId = task.request_id;
     chat.draft = "";
     chat.messages.push({ role: "user", text });
@@ -694,9 +743,14 @@ export function mountReferenceApp(root: HTMLElement) {
       if (!streams.delete(source)) return;
       source.close();
       chat.pending = false;
-      await loadLibrary();
-      await loadQueue();
-      if (result?.candidates.length) chat.recommendationBatch = { requestId: task.request_id, result };
+      if (chat.type === "rec") {
+        await loadLibrary();
+        await loadQueue();
+        if (result?.candidates.length) chat.recommendationBatch = { requestId: task.request_id, result };
+      } else if (result?.guide) {
+        chat.guideResults = { ...chat.guideResults, [task.request_id]: result };
+        if (sentDepth === chat.depth) chat.depth = guideDepthLabels[result.guide.depth];
+      }
       await messages(chat, false);
       render();
     };
@@ -706,11 +760,16 @@ export function mountReferenceApp(root: HTMLElement) {
     source.addEventListener("snapshot", (event) => {
       void finish(JSON.parse((event as MessageEvent).data).result).catch(fail);
     });
-    if (chat.type === "rec") source.addEventListener("status", (event) => {
+    source.addEventListener("status", (event) => {
       const { data } = JSON.parse((event as MessageEvent).data);
       if (typeof data?.message !== "string" || chat.requestId !== task.request_id || !streams.has(source)) return;
-      chat.recommendationProgress = [...(chat.recommendationProgress || []), data.message].slice(-14);
-      if (view.state.page === "recommend" && view.current() === chat) renderRecommendationProgress(root, chat);
+      if (chat.type === "rec") {
+        chat.recommendationProgress = [...(chat.recommendationProgress || []), data.message].slice(-14);
+        if (view.state.page === "recommend" && view.current() === chat) renderRecommendationProgress(root, chat);
+      } else {
+        chat.guideProgress = [...(chat.guideProgress || []), data.message].slice(-14);
+        if (view.state.page === "guide" && view.current() === chat) renderGuideProgress(root, chat);
+      }
     });
     source.addEventListener("error", () => {
       if (!streams.delete(source)) return;
@@ -1088,7 +1147,7 @@ export function mountReferenceApp(root: HTMLElement) {
               (value.type === "rec" || item.game === value.game),
           );
         if (!next) {
-          next = view.newChat(value.type, value.game);
+          next = draftChat(value.type, value.game);
           view.chats.push(next);
         }
         if (value.type === "rec") view.activeRec = next.id;
@@ -1113,7 +1172,7 @@ export function mountReferenceApp(root: HTMLElement) {
       await send(
         action === "deeper"
           ? "请再具体一点，仍遵守当前剧透范围"
-          : "我试过了，仍然无效，请帮我调整",
+          : chat?.draft.trim() || "我试过了，仍然无效，请帮我调整",
         action === "deeper" ? "deepen" : "feedback",
       );
       return;
@@ -1128,8 +1187,8 @@ export function mountReferenceApp(root: HTMLElement) {
         if (view.state.profileTab === "history") await personal.loadHistory();
       }
     }
-    if (action === "review") {
-      view.state.profileTab = "review";
+    if (action === "review" || action === "personal-settings" || action === "personal-history") {
+      view.state.profileTab = action === "review" ? "review" : action === "personal-settings" ? "settings" : "history";
       navigate("profile");
       return;
     }
@@ -1198,6 +1257,7 @@ export function mountReferenceApp(root: HTMLElement) {
     }
     if (key === "draft" && chat) chat.draft = field.value;
     if (key === "background" && chat) chat.background = field.value;
+    if (key === "game-version" && chat) chat.gameVersion = field.value;
     if (key === "custom-time" && chat) chat.customTime = field.value;
   }
   function commitSearch(field: HTMLInputElement) {
@@ -1259,7 +1319,7 @@ export function mountReferenceApp(root: HTMLElement) {
       view.state.expanded = false;
     }
     if (key === "mode") {
-      const modes = { "自己管理": "manual", "AI 管理": "automatic", "部分 AI 管理": "per_category" } as const;
+      const modes = { "自己管理": "manual", "审核后更新": "review", "AI 管理": "automatic", "部分 AI 管理": "per_category" } as const;
       render();
       await personal.setPolicy("*", modes[field.value as keyof typeof modes]);
     }
@@ -1268,7 +1328,14 @@ export function mountReferenceApp(root: HTMLElement) {
       render();
       await personal.setPolicy(field.dataset.key!, modes[field.value as keyof typeof modes]);
     }
-    if (key === "use-record" && chat) chat.useRecord = field.checked;
+    if (key === "use-record" && chat) {
+      chat.useRecord = field.checked;
+      if (field.checked && chat.game && capabilities?.modules.guide.available &&
+        capabilities.modules.personal_info.available) {
+        render();
+        await personal.loadContext(chat.game);
+      }
+    }
     if (key === "depth" && chat) chat.depth = field.value;
     if (key === "spoiler" && chat) chat.spoiler = field.value;
     render();
@@ -1335,7 +1402,7 @@ export function mountReferenceApp(root: HTMLElement) {
       return;
     }
     if (type === "proposal") {
-      await personal.editAndAccept(form.dataset.id!, String(data.get("text") || "").trim());
+      await personal.editAndAccept(form.dataset.id!, data);
       view.state.edit = null;
       notify("修改已保存并接受。");
       return;

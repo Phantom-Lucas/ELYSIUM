@@ -194,6 +194,7 @@ class Turn(Input):
     spoiler_scope: Literal["current_progress", "current_game", "unrestricted"] | None = None
     game_version: str | None = Field(default=None, max_length=120)
     background: str | None = Field(default=None, max_length=2000)
+    use_personal_record: bool | None = None
     feedback: dict[str, Any] | None = None
     replace_active: bool = False
 
@@ -217,12 +218,35 @@ class Candidate(Input):
     evidence: list[EvidenceRef] = Field(default_factory=list)
 
 
+class GuideStep(Input):
+    text: str = Field(min_length=1, max_length=1200)
+    source_ids: list[str] = Field(min_length=1, max_length=3)
+
+
+class GuideAnswer(Input):
+    steps: list[GuideStep] = Field(min_length=1, max_length=6)
+    depth: Literal["hint", "detailed", "solution"]
+    spoiler_scope: Literal["current_progress", "current_game", "unrestricted"]
+    game_version: str | None
+    mode: str | None
+    partial: bool = False
+
+
+class PersonalUpdateNotice(Input):
+    target: Literal["global", "game"]
+    categories: list[str] = Field(min_length=1, max_length=8)
+    status: Literal["pending_review", "applied", "conflict", "unavailable"]
+    proposal_id: UUID | None = None
+
+
 class AgentResult(Input):
     kind: Literal["clarification", "answer", "recommendation_batch"]
     content: str = Field(min_length=1, max_length=50000)
     batch_id: UUID | None = None
     candidates: list[Candidate] = Field(default_factory=list, max_length=3)
     evidence: list[EvidenceRef] = Field(default_factory=list)
+    guide: GuideAnswer | None = None
+    personal_updates: list[PersonalUpdateNotice] = Field(default_factory=list, max_length=3)
     state_patch: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -236,6 +260,12 @@ class AgentResult(Input):
                 raise ValueError("候选顺序必须连续")
         elif self.candidates or self.batch_id:
             raise ValueError("只有新推荐批次可附带候选")
+        if self.guide:
+            sources = {source.source_id for source in self.evidence if source.kind == "web" and source.url}
+            if self.kind != "answer" or any(
+                not set(step.source_ids).issubset(sources) for step in self.guide.steps
+            ):
+                raise ValueError("攻略步骤须关联本轮已核对的网页来源")
         return self
 
 
@@ -256,6 +286,20 @@ class TaskResponse(Input):
 class TaskStatusResponse(TaskResponse):
     result: AgentResult | None
     context_expired: bool
+
+
+class ConversationMessage(Input):
+    id: UUID
+    role: Literal["user", "assistant"]
+    content: str
+    request_id: UUID
+    created_at: datetime
+    personal_updates: list[PersonalUpdateNotice] = Field(default_factory=list)
+
+
+class MessagePage(Input):
+    items: list[ConversationMessage]
+    next_cursor: str | None
 
 
 class PersonalItem(Input):

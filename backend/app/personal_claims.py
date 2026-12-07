@@ -1,0 +1,152 @@
+"""Identify explicit player statements and interpret the corresponding stored values."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from .library_analysis import TAG_ALIASES, tags_from
+
+PREFERENCE = "玩法偏好"
+HABIT = "游玩习惯"
+PLAYSTYLE = "玩法倾向"
+PREFERENCE_CATEGORIES = [PREFERENCE, "类型偏好", "游戏偏好", "不喜欢的玩法", "长期偏好"]
+GAME_CATEGORIES = ["游玩状态", "当前章节", "当前进度", "当前目标", "游戏版本", "游戏模式", PLAYSTYLE]
+
+TAG_NAMES = {
+    "回合制战斗": "回合制", "回合制策略": "回合制", "即时战略": "即时战略",
+    "单机": "单人", "多人联机": "多人", "联机合作": "合作", "类魂": "魂类",
+    "rogue-like": "肉鸽", "turn based": "回合制", "turn-based": "回合制",
+    "turn-based combat": "回合制", "turn-based strategy": "回合制",
+    "souls-like": "魂类", "soulslike": "魂类",
+}
+KNOWN_TAGS = set(TAG_ALIASES.values()) | set(TAG_NAMES.values()) | {
+    "射击", "第一人称射击", "第三人称射击", "恐怖", "推理", "种田", "经营", "竞速",
+    "格斗", "音乐", "节奏", "潜行", "刷宝", "塔防", "体育", "类银河战士恶魔城",
+}
+NON_DURABLE = re.compile(
+    r"今天|今晚|这次|这回|这把|这局|本轮|暂时|临时|最近|目前只想|有时|偶尔|"
+    r"如果|假如|假设|万一|要是|等我|还没|没有|可能|也许|不确定|好像|据说|"
+    r"我朋友|别人|另一个存档|新存档|旧存档|另一个角色|另一个号"
+)
+CONDITIONAL = re.compile(r"如果|假如|假设|万一|要是|等我|我朋友|别人|另[一个]|新存档|旧存档")
+RETRACTION = re.compile(r"才怪|开玩笑|说错了|说反了|只是在举例|其实还?没|并没有")
+PREFERENCE_PREFIX = re.compile(
+    r"^(?:我|本人)?(?P<habit>一直都?|长期|通常|平时|一般|以后)?"
+    r"(?P<stance>从来不玩|从不玩|不太喜欢|不喜欢|不爱玩|不爱|讨厌|不玩|更喜欢|偏好|最喜欢|喜欢|爱玩|只玩|常玩)\s*"
+)
+NEGATIVE_PREFERENCE = {"从来不玩", "从不玩", "不太喜欢", "不喜欢", "不爱玩", "不爱", "讨厌", "不玩"}
+HABIT_PATTERN = re.compile(
+    r"^(?:我)?(?:通常|一般|平时|习惯)(?:每次|一局|一坐下就)?(?:只)?(?:玩|能玩)"
+    r"(?:大约|大概|约)?\s*(?:(\d{1,3})\s*(分钟|小时)|(半小时))(?:左右)?$"
+)
+GAME_PATTERNS = (
+    ("当前章节", re.compile(r"^(?:我)?(?:现在|目前)?(?:已经?|刚)?(?:打到|玩到|推进到)(第[一二三四五六七八九十百零0-9]+[章节幕关](?:[：: ][\w· -]{1,36})?)$")),
+    ("当前进度", re.compile(r"^(?:我)?(?:现在|目前)?(?:已经?|刚刚?)(击败(?:了)?[\w· -]{1,45}|打完(?:了)?[\w· -]{1,45}|解锁(?:了)?[\w· -]{1,45}|进入(?:了)?[\w· -]{1,45}|完成(?:了)?[\w· -]{1,45}|到达(?:了)?[\w· -]{1,45})$")),
+    ("当前目标", re.compile(r"^(?:我)?(?:当前目标是|现在的目标是|接下来的目标是|我?的目标是)\s*([\w· -]{1,48})$")),
+)
+PLAY_STATUS = {
+    "已通关": "已通关", "已经通关": "已通关", "通关了": "已通关", "已经通关了": "已通关",
+    "已搁置": "已搁置", "搁置了": "已搁置", "弃坑": "弃坑", "弃坑了": "弃坑",
+    "未开始": "未开始", "游玩中": "游玩中", "正在玩": "游玩中", "开始玩了": "游玩中",
+}
+UNCERTAIN_TAIL = re.compile(r"是不是|了吗$|了没$|对吗$|吗$|么$|如何|怎么|能不能|但|还是|或者|可能|应该|大概|行不行")
+LOCAL_PLAYSTYLE = re.compile(r"^(?:我)?在?这(?:款|个)游戏(?:里|中)(?:我)?")
+
+
+@dataclass(frozen=True)
+class PersonalClaim:
+    category: str
+    value: str
+    quote: str
+    tag: str | None = None
+
+
+def canonical_tags(value) -> list[str]:
+    return list(dict.fromkeys(TAG_NAMES.get(tag, tag) for tag in tags_from(value)))
+
+
+def preference_tags(value, *, negative_default=False) -> dict[str, bool]:
+    """Map stored tag values to a direction, including the manual text format."""
+    if isinstance(value, list):
+        parts = [part for part in value if isinstance(part, str)]
+    elif isinstance(value, str):
+        if NON_DURABLE.search(value):
+            return {}
+        parts = re.split(r"[；;。\n]+", value)
+    else:
+        return {}
+    result = {}
+    for part in parts:
+        liked = not negative_default
+        for segment in re.split(r"[,，、]|和|以及|与", part):
+            segment = segment.strip()
+            prefix = PREFERENCE_PREFIX.match(segment)
+            if prefix:
+                liked = prefix["stance"] not in NEGATIVE_PREFERENCE
+            subject = segment[prefix.end():] if prefix else segment
+            subject = re.sub(r"(?:类型|题材|类)?(?:的)?游戏$", "", subject.strip(" 。！!"))
+            for tag in canonical_tags(subject):
+                result[tag] = liked
+    return result
+
+
+def habitual_minutes(value) -> int | None:
+    if isinstance(value, str) and (match := HABIT_PATTERN.fullmatch(value)):
+        minutes = 30 if match[3] else int(match[1]) * (60 if match[2] == "小时" else 1)
+        if 1 <= minutes <= 1440:
+            return minutes
+    return None
+
+
+def claims_from_message(message: str, kind: str) -> list[PersonalClaim]:
+    # Preserve clause text verbatim for review. Ignore questions, quotations and speculative sentences.
+    claims: dict[tuple[str, str | None], PersonalClaim] = {}
+    ambiguous = set()
+    for sentence in re.findall(r"[^。！？!?；;\n]+[！？!?]?", message):
+        if RETRACTION.search(sentence) or re.search(r"[\"“”「」『』]", sentence):
+            continue
+        clauses = re.split(r"[，,]", sentence)
+        for part in clauses:
+            quote = part.strip()
+            if CONDITIONAL.search(quote):
+                break
+            if not quote or NON_DURABLE.search(quote) or UNCERTAIN_TAIL.search(quote) or quote.endswith(("?", "？")):
+                continue
+            for claim in extract_clause(quote, kind):
+                key = (claim.category, claim.tag)
+                if key in claims and claims[key].value != claim.value:
+                    ambiguous.add(key)
+                claims[key] = claim
+    return [claim for key, claim in claims.items() if key not in ambiguous][:8]
+
+
+def extract_clause(quote: str, kind: str) -> list[PersonalClaim]:
+    statement = re.sub(r"^(?:请)?(?:帮我)?记住[：:\s]*", "", quote)
+    if kind == "recommendation":
+        if minutes := habitual_minutes(statement):
+            return [PersonalClaim(HABIT, f"通常每次玩{minutes}分钟", quote)]
+        prefix = PREFERENCE_PREFIX.match(statement)
+        if not prefix or (
+            prefix["stance"] in {"只玩", "不玩"} and not (prefix["habit"] or statement != quote)
+        ):
+            return []
+        return [
+            PersonalClaim(PREFERENCE, f"{'喜欢' if liked else '不喜欢'} {tag}", quote, tag)
+            for tag, liked in preference_tags(statement).items() if tag in KNOWN_TAGS
+        ]
+    if local := LOCAL_PLAYSTYLE.match(statement):
+        preference = statement[local.end():]
+        if PREFERENCE_PREFIX.match(preference):
+            tags = {tag: liked for tag, liked in preference_tags(preference).items() if tag in KNOWN_TAGS}
+            if tags:
+                value = "；".join(f"{'喜欢' if liked else '不喜欢'} {tag}" for tag, liked in tags.items())
+                return [PersonalClaim(PLAYSTYLE, value, quote)]
+    status = PLAY_STATUS.get(re.sub(r"^(?:我)?(?:现在|目前)?", "", statement))
+    if status:
+        return [PersonalClaim("游玩状态", status, quote)]
+    for category, pattern in GAME_PATTERNS:
+        if match := pattern.fullmatch(statement):
+            value = "已" + match[1].removesuffix("了") if category == "当前进度" else match[1]
+            return [PersonalClaim(category, value, quote)]
+    return []

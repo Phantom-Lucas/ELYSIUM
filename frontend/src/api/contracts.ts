@@ -1,4 +1,8 @@
 /** Reserved module contracts. This file contains no profile business logic or Agent implementation. */
+import type { components } from "./generated";
+
+export type PersonalUpdateNotice = components["schemas"]["PersonalUpdateNotice"];
+
 export type Availability =
   "available" | "empty" | "unavailable" | "not_implemented";
 export interface EvidenceRef {
@@ -66,12 +70,22 @@ export interface Candidate {
   limitations: string[];
   evidence: EvidenceRef[];
 }
+export interface GuideAnswer {
+  steps: Array<{ text: string; source_ids: string[] }>;
+  depth: "hint" | "detailed" | "solution";
+  spoiler_scope: "current_progress" | "current_game" | "unrestricted";
+  game_version: string | null;
+  mode: string | null;
+  partial: boolean;
+}
 export interface AgentResult {
   kind: "clarification" | "answer" | "recommendation_batch";
   content: string;
   batch_id: string | null;
   candidates: Candidate[];
   evidence: EvidenceRef[];
+  guide?: GuideAnswer | null;
+  personal_updates?: PersonalUpdateNotice[];
   state_patch: Record<string, unknown>;
 }
 export interface AgentEvent {

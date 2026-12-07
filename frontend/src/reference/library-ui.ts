@@ -45,8 +45,8 @@ export function enhanceLibraryUI(root: HTMLElement, view: ReferenceView, capabil
   const hintText = personalPage && unavailable
     ? "画像管理为预留模块：个人记录、编辑、锁定、移除及审核暂不可保存。示例条目仅供展示；游戏资料、图片和出库可以正常保存。"
     : agent && capabilities?.modules[agent].available === false
-      ? agent === "recommendation" && capabilities.library_analysis
-        ? "推荐需要后端配置模型和 Tavily 搜索。"
+      ? capabilities.library_analysis
+        ? `${agent === "guide" ? "攻略" : "推荐"}需要后端配置模型和 Tavily 搜索。`
         : `${agent === "guide" ? "攻略" : "推荐"} Agent 为预留模块，尚未接入。聊天管理可用，暂不能生成回答。`
       : "";
   if (hintText && !root.querySelector('[data-extension="module-status"]')) {

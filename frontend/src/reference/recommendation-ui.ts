@@ -35,10 +35,10 @@ function button(text: string, action: string, primary = false) {
   return node;
 }
 
-function consentControl(consent: boolean) {
+export function consentControl(consent: boolean, use = "推荐") {
   const row = element("div", "", "el-row");
   row.append(
-    element("span", consent ? "已授权使用必要的 AI 上下文" : "开始前，请同意将必要的推荐上下文发送给 AI 服务。", "el-small el-muted"),
+    element("span", consent ? "已授权使用必要的 AI 上下文" : `开始前，请同意将必要的${use}上下文发送给 AI 服务。`, "el-small el-muted"),
     button(consent ? "撤回 AI 授权" : "同意 AI 授权", "recommendation-consent", !consent),
   );
   return row;

@@ -11,9 +11,11 @@ from .models import (
     PersonalRecordChange as Change, PersonalRecordItem as Item, PersonalRecordOperation as Operation,
     PersonalRecordPolicy as Policy, PersonalRecordProposal as Proposal, PersonalRecordSet as RecordSet, User,
 )
+from .personal_claims import PREFERENCE, PREFERENCE_CATEGORIES, preference_tags
 from .schemas import (
-    ChangePage, ChangeProposal, PersonalChange, PersonalContextResult, PersonalEditResult, PersonalItem,
-    PersonalPolicies, PersonalPolicy, PersonalProposal, ProposalOutcome, ProposalPage,
+    ChangeOperation, ChangePage, ChangeProposal, EvidenceRef, PersonalChange, PersonalContextResult,
+    PersonalEditResult, PersonalItem, PersonalPolicies, PersonalPolicy, PersonalProposal,
+    PersonalUpdateNotice, ProposalOutcome, ProposalPage,
 )
 from .security import check_revision, owned_entry, utc
 
@@ -122,13 +124,17 @@ class StoredPersonalInfo:
             record = self.context(db, subject, scope, entry_id)
             if record is None:
                 return PersonalContextResult(availability="empty", revision=0)
-            statement = select(Item).where(Item.record_set_id == record.id).order_by(Item.updated_at, Item.id)
+            statement = select(Item).where(Item.record_set_id == record.id)
             if categories:
                 statement = statement.where(Item.category.in_(categories))
             # HTTP screens request 0 (all entries); Agent tools use a small bounded window.
             if limit:
-                statement = statement.limit(max(1, min(limit, 100)))
+                statement = statement.order_by(Item.updated_at.desc(), Item.id.desc()).limit(max(1, min(limit, 100)))
+            else:
+                statement = statement.order_by(Item.updated_at, Item.id)
             items = list(db.scalars(statement))
+            if limit:
+                items.reverse()
             return PersonalContextResult(availability="available" if items else "empty", revision=record.revision,
                                          items=[item_payload(record, item) for item in items])
 
@@ -284,34 +290,114 @@ class StoredPersonalInfo:
     async def propose_update(self, subject, proposal):
         with self.database.session() as db:
             self.user(db, subject)
-            payload = proposal.model_dump(mode="json")
-            existing = db.get(Proposal, str(proposal.proposal_id))
-            if existing:
-                if existing.user_id != subject.user_id:
-                    raise AppError(404, "NOT_FOUND", "找不到该提案")
-                if existing.input_digest != digest(encoded(payload)):
-                    raise AppError(409, "IDEMPOTENCY_CONFLICT", "相同提案编号包含不同修改")
-                return self.outcome(existing, duplicate=True)
-            if not proposal.evidence_refs or len(proposal.evidence_refs) > 20 or len(encoded(payload)) > 100000:
-                raise AppError(422, "PROPOSAL_EVIDENCE_REQUIRED", "修改建议需要提供有限且可核对的消息依据")
-            if proposal.proposal_revision != 1:
-                raise AppError(422, "INVALID_PROPOSAL_REVISION", "新提案必须从版本 1 开始")
-            record = self.context(db, subject, proposal.target, proposal.library_entry_id, create=True)
-            row = Proposal(id=str(proposal.proposal_id), user_id=subject.user_id, record_set_id=record.id,
-                           payload=payload, input_digest=digest(encoded(payload)), status="pending_review", revision=1,
-                           conflicts=[])
-            db.add(row)
-            conflicts = self.proposal_checks(db, record, proposal)
-            if conflicts:
-                row.status, row.conflicts = "conflict", conflicts
-            else:
-                modes = self.proposal_modes(db, subject, proposal)
-                if "manual" in modes:
-                    row.status = "manual_required"
-                elif "review" not in modes:
-                    self.apply_proposal(db, record, row, proposal)
+            result = self.store_proposal(db, subject, proposal)
             db.commit()
-            return self.outcome(row)
+            return result
+
+    def store_proposal(self, db, subject, proposal):
+        payload = proposal.model_dump(mode="json")
+        existing = db.get(Proposal, str(proposal.proposal_id))
+        if existing:
+            if existing.user_id != subject.user_id:
+                raise AppError(404, "NOT_FOUND", "找不到该提案")
+            if existing.input_digest != digest(encoded(payload)):
+                raise AppError(409, "IDEMPOTENCY_CONFLICT", "相同提案编号包含不同修改")
+            return self.outcome(existing, duplicate=True)
+        if not proposal.evidence_refs or len(proposal.evidence_refs) > 20 or len(encoded(payload)) > 100000:
+            raise AppError(422, "PROPOSAL_EVIDENCE_REQUIRED", "修改建议需要提供有限且可核对的消息依据")
+        if proposal.proposal_revision != 1:
+            raise AppError(422, "INVALID_PROPOSAL_REVISION", "新提案必须从版本 1 开始")
+        record = self.context(db, subject, proposal.target, proposal.library_entry_id, create=True)
+        row = Proposal(id=str(proposal.proposal_id), user_id=subject.user_id, record_set_id=record.id,
+                       payload=payload, input_digest=digest(encoded(payload)), status="pending_review", revision=1,
+                       conflicts=[])
+        db.add(row)
+        conflicts = self.proposal_checks(db, record, proposal)
+        if conflicts:
+            row.status, row.conflicts = "conflict", conflicts
+        else:
+            modes = self.proposal_modes(db, subject, proposal)
+            if "manual" in modes:
+                row.status = "manual_required"
+            elif "review" not in modes:
+                self.apply_proposal(db, record, row, proposal)
+        return self.outcome(row)
+
+    def capture_turn(self, db, subject, entry_id, claims, message_id, message_time):
+        """Called with the account locked and inside the task's result transaction."""
+        policies = {row.category: row.mode for row in db.scalars(select(Policy).where(Policy.user_id == subject.user_id))}
+        master = policies.get("*", "manual")
+        if master == "manual":
+            return []
+        scope = "game" if entry_id else "global"
+        record = self.context(db, subject, scope, entry_id)
+        items = list(db.scalars(select(Item).where(Item.record_set_id == record.id))) if record else []
+        pending = list(db.scalars(select(Proposal).where(
+            Proposal.record_set_id == record.id, Proposal.status == "pending_review",
+        ))) if record else []
+        groups = {"automatic": [], "review": []}
+        blocked = set()
+        for claim in claims:
+            mode = policies.get(claim.category, "manual") if master == "per_category" else master
+            if mode not in groups:
+                continue
+            if claim.tag:
+                matches = [item for item in items if item.category in PREFERENCE_CATEGORIES and (
+                    claim.tag in preference_tags(item.value, negative_default=item.category == "不喜欢的玩法")
+                )]
+            else:
+                matches = [item for item in items if item.category == claim.category]
+            if len(matches) == 1 and (
+                matches[0].value == claim.value or claim.tag and preference_tags(
+                    matches[0].value, negative_default=matches[0].category == "不喜欢的玩法"
+                ).get(claim.tag) == claim.value.startswith("喜欢 ")
+            ):
+                continue
+            item = matches[0] if len(matches) == 1 else None
+            if matches and (not item or item.locked or utc(item.updated_at) > message_time or (
+                claim.tag and (item.category != PREFERENCE or len(preference_tags(item.value)) != 1)
+            )):
+                blocked.add(claim.category)
+                continue
+            operation = ChangeOperation(
+                operation_id=uid(), op="replace" if item else "add", category=claim.category,
+                item_id=item.id if item else None, temporary_id=None if item else uid(),
+                before=item.value if item else None, after=claim.value,
+            )
+            groups[mode].append((operation, claim.quote))
+        notices = []
+        if blocked:
+            notices.append(PersonalUpdateNotice(target=scope, status="conflict", categories=sorted(blocked)))
+        for mode, changes in groups.items():
+            if not changes:
+                continue
+            base_revision = record.revision if record else 0
+            if mode == "review":
+                existing = {
+                    (op["category"], op.get("item_id"), op["after"])
+                    for row in pending if row.payload["base_revision"] == base_revision
+                    for op in row.payload["operations"] if isinstance(op["after"], str)
+                }
+                changes = [(op, quote) for op, quote in changes if (
+                    op.category, str(op.item_id) if op.item_id else None, op.after
+                ) not in existing]
+            if not changes:
+                continue
+            proposal = ChangeProposal(
+                proposal_id=uid(), target=scope, library_entry_id=entry_id, base_revision=base_revision,
+                proposal_revision=1, operations=[op for op, _ in changes],
+                evidence_refs=[EvidenceRef(
+                    source_id=message_id, kind="user", excerpt=quote, retrieved_at=message_time,
+                    applicability="本轮玩家原话",
+                ) for quote in dict.fromkeys(quote for _, quote in changes)],
+            )
+            outcome = self.store_proposal(db, subject, proposal)
+            record = self.context(db, subject, scope, entry_id)
+            notices.append(PersonalUpdateNotice(
+                target=scope, status=outcome.status, proposal_id=outcome.proposal_id,
+                categories=list(dict.fromkeys(op.category for op, _ in changes)),
+            ))
+        return notices
 
     def owned_proposal(self, db, subject, proposal_id):
         row = db.scalar(select(Proposal).where(Proposal.id == str(proposal_id), Proposal.user_id == subject.user_id))

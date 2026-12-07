@@ -1,6 +1,6 @@
 import type { Game } from "../api/client";
 import type { components } from "../api/generated";
-import type { AgentResult, Candidate } from "../api/contracts";
+import type { AgentResult, Candidate, PersonalUpdateNotice } from "../api/contracts";
 export interface ViewItem {
   id: string;
   category: string;
@@ -49,6 +49,8 @@ export interface ViewChat {
     text: string;
     kind?: string;
     ids?: string[];
+    requestId?: string;
+    personalUpdates?: PersonalUpdateNotice[];
   }>;
   conditions: {
     scope: string;
@@ -60,12 +62,15 @@ export interface ViewChat {
   useRecord: boolean;
   depth: string;
   spoiler: string;
+  gameVersion?: string;
   customTime?: string;
   pending: boolean;
   draft: string;
   requestId?: string;
   reasons?: Record<string, string>;
   recommendationProgress?: string[];
+  guideProgress?: string[];
+  guideResults?: Record<string, AgentResult>;
   recommendationCandidates?: Candidate[];
   recommendationBatch?: { requestId: string; result: AgentResult };
 }

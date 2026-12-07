@@ -120,9 +120,11 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
     app.state.library_analysis = LibraryAnalysisService(db, app.state.runtime, settings)
     app.state.providers = providers or Providers()
     if providers is None:
+        from .integrations.guide import GuideAgent
         from .integrations.recommendation import RecommendationAgent
 
         app.state.providers.recommendation = RecommendationAgent(settings)
+        app.state.providers.guide = GuideAgent(settings)
     if app.state.providers.personal_info is None:
         app.state.providers.personal_info = StoredPersonalInfo(db)
     app.state.steam = steam or RealSteam(settings)

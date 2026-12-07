@@ -4413,7 +4413,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
               }
             }
           },
@@ -8436,6 +8438,24 @@
             "type": "array",
             "title": "Evidence"
           },
+          "guide": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuideAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "personal_updates": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalUpdateNotice"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Personal Updates"
+          },
           "state_patch": {
             "additionalProperties": true,
             "type": "object",
@@ -8755,6 +8775,54 @@
         ],
         "title": "ChatUpdate"
       },
+      "ConversationMessage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "personal_updates": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalUpdateNotice"
+            },
+            "type": "array",
+            "title": "Personal Updates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "content",
+          "request_id",
+          "created_at"
+        ],
+        "title": "ConversationMessage"
+      },
       "Credentials": {
         "properties": {
           "username": {
@@ -8897,6 +8965,100 @@
           "retrieved_at"
         ],
         "title": "EvidenceRef"
+      },
+      "GuideAnswer": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/GuideStep"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Steps"
+          },
+          "depth": {
+            "type": "string",
+            "enum": [
+              "hint",
+              "detailed",
+              "solution"
+            ],
+            "title": "Depth"
+          },
+          "spoiler_scope": {
+            "type": "string",
+            "enum": [
+              "current_progress",
+              "current_game",
+              "unrestricted"
+            ],
+            "title": "Spoiler Scope"
+          },
+          "game_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Version"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "steps",
+          "depth",
+          "spoiler_scope",
+          "game_version",
+          "mode"
+        ],
+        "title": "GuideAnswer"
+      },
+      "GuideStep": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Source Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "source_ids"
+        ],
+        "title": "GuideStep"
       },
       "LibraryAnalysisResponse": {
         "properties": {
@@ -9173,6 +9335,35 @@
           "locked"
         ],
         "title": "LockUpdate"
+      },
+      "MessagePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationMessage"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "MessagePage"
       },
       "PersonalChange": {
         "properties": {
@@ -9581,6 +9772,57 @@
           "status"
         ],
         "title": "PersonalProposal"
+      },
+      "PersonalUpdateNotice": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "global",
+              "game"
+            ],
+            "title": "Target"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Categories"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_review",
+              "applied",
+              "conflict",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target",
+          "categories",
+          "status"
+        ],
+        "title": "PersonalUpdateNotice"
       },
       "PolicyUpdate": {
         "properties": {
@@ -10313,6 +10555,17 @@
               }
             ],
             "title": "Background"
+          },
+          "use_personal_record": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Personal Record"
           },
           "feedback": {
             "anyOf": [

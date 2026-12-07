@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from collections import defaultdict, deque
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from .core import AppError, now, uid
 from .integrations.contracts import ExecutionContext, Subject
@@ -23,10 +25,13 @@ from .models import (
     TaskResult,
     User,
 )
-from .schemas import AgentEvent, AgentResult, PersonalContextResult, Turn
+from .personal_claims import claims_from_message
+from .personal_records import StoredPersonalInfo
+from .schemas import AgentEvent, AgentResult, PersonalContextResult, PersonalUpdateNotice, Turn
 from .security import utc
 
 ACTIVE = {"queued", "running"}
+logger = logging.getLogger(__name__)
 
 
 def get_chat(db, subject: Subject, session_id: str, *, lock=False) -> ChatSession:
@@ -287,7 +292,11 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                 state = dict(runtime.states[chat.id])
             if turn.conditions:
                 state.update(turn.conditions.model_dump(mode="json"))
-            for key in ("help_depth", "spoiler_scope", "game_version", "background"):
+            if chat.kind == "guide" and turn.use_personal_record is False and state.get("use_personal_record"):
+                previous = state.pop("guide_previous", None)
+                if previous and previous.get("issue"):
+                    state["guide_previous"] = {"issue": previous["issue"]}
+            for key in ("help_depth", "spoiler_scope", "game_version", "background", "use_personal_record"):
                 value = getattr(turn, key)
                 if value is not None:
                     state[key] = value
@@ -341,9 +350,17 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
             raise AppError(503, "AGENT_NO_RESULT", "Agent 未返回最终结果")
         if chat.kind == "guide" and final.kind == "recommendation_batch":
             raise AppError(422, "INVALID_GUIDE_RESULT", "攻略不能更新推荐队列")
+        if final.guide and chat.kind != "guide":
+            raise AppError(422, "INVALID_GUIDE_RESULT", "攻略答案须提交至攻略会话")
         if turn.action not in {"recommend", "replace"} and final.kind == "recommendation_batch":
             raise AppError(422, "INVALID_BATCH_ACTION", "本操作不能提交新的推荐批次")
-        result_payload = final.model_dump(mode="json")
+        result_payload = final.model_dump(mode="json", exclude={"personal_updates"})
+        claims = claims_from_message(turn.message, chat.kind) if (
+            turn.action == "recommend" or (turn.action == "ask" and state.get("use_personal_record"))
+        ) else []
+        if chat.kind == "guide":
+            # The private cache can contain passages that would spoil a solution.
+            result_payload["state_patch"] = {}
         with app.state.db.session() as db:
             user = db.scalar(select(User).where(User.id == subject.user_id).with_for_update())
             if not user or user.status != "active":
@@ -366,6 +383,28 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                     )
                 )
                 effective_state["shown_game_refs"] = shown
+            notices = []
+            personal = app.state.providers.personal_info
+            if claims and user.ai_context_consent and isinstance(personal, StoredPersonalInfo):
+                entry_id = db.scalar(select(LibraryEntry.id).where(
+                    LibraryEntry.user_id == user.id, LibraryEntry.game_ref == chat.game_ref,
+                )) if chat.kind == "guide" else None
+                if entry_id or chat.kind == "recommendation":
+                    try:
+                        # Keep the result and its profile side effects atomic, while a profile
+                        # failure must not discard a valid answer.
+                        with db.begin_nested():
+                            notices = personal.capture_turn(
+                                db, subject, entry_id, claims, current["id"],
+                                datetime.fromisoformat(current["created_at"]),
+                            )
+                    except (AppError, SQLAlchemyError) as error:
+                        logger.warning("Profile update failed for request %s (%s)", request_id, type(error).__name__)
+                        notices = [PersonalUpdateNotice(
+                            target="game" if entry_id else "global", status="unavailable",
+                            categories=list(dict.fromkeys(claim.category for claim in claims)),
+                        )]
+            result_payload["personal_updates"] = [notice.model_dump(mode="json") for notice in notices]
             assistant = {
                 "id": uid(),
                 "role": "assistant",
@@ -373,6 +412,8 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                 "request_id": request_id,
                 "created_at": now().isoformat(),
             }
+            if notices:
+                assistant["personal_updates"] = result_payload["personal_updates"]
             if chat.retention == "saved_30d":
                 db.add(
                     TaskResult(

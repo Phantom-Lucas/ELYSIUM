@@ -8,11 +8,12 @@ import httpx
 from ..core import AppError, Settings
 
 
-class RecommendationModel:
-    def __init__(self, settings: Settings):
+class ChatCompletionModel:
+    def __init__(self, settings: Settings, *, guide: bool = False):
         self.base_url = settings.recommendation_model_base_url.rstrip("/")
         self.key = settings.recommendation_model_api_key.strip()
         self.name = settings.recommendation_model.strip()
+        self.guide = guide
 
     @property
     def available(self) -> bool:
@@ -20,7 +21,7 @@ class RecommendationModel:
 
     async def json(self, instructions: str, data: dict, *, max_tokens: int = 800) -> dict:
         try:
-            async with httpx.AsyncClient(timeout=8, trust_env=False) as client:
+            async with httpx.AsyncClient(timeout=6 if self.guide else 8, trust_env=False) as client:
                 response = await client.post(
                     f"{self.base_url}/chat/completions",
                     headers={"Authorization": f"Bearer {self.key}"},
@@ -40,9 +41,12 @@ class RecommendationModel:
                     raise TypeError("The model must return a JSON object")
                 return result
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
-            raise AppError(
-                503, "RECOMMENDATION_MODEL_UNAVAILABLE", "推荐模型暂时无法返回有效结果", retryable=True
-            ) from None
+            code = "GUIDE_MODEL_UNAVAILABLE" if self.guide else "RECOMMENDATION_MODEL_UNAVAILABLE"
+            label = "攻略" if self.guide else "推荐"
+            raise AppError(503, code, f"{label}模型暂时无法返回有效结果", retryable=True) from None
+
+
+RecommendationModel = ChatCompletionModel
 
 
 class TavilySearch:

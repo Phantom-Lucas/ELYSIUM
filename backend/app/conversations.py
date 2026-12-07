@@ -25,7 +25,7 @@ from .models import (
     TaskResult,
     User,
 )
-from .schemas import ChatCreate, ChatUpdate, TaskResponse, TaskStatusResponse, Turn
+from .schemas import ChatCreate, ChatUpdate, MessagePage, TaskResponse, TaskStatusResponse, Turn
 from .security import Principal, check_revision, db_session, principal
 from .tasks import ACTIVE, execute, get_chat, get_request, serialize_message
 
@@ -216,7 +216,7 @@ def delete_chat(
     db.commit()
 
 
-@router.get("/chat-sessions/{session_id}/messages", tags=["会话"])
+@router.get("/chat-sessions/{session_id}/messages", tags=["会话"], response_model=MessagePage)
 def messages(
     session_id: str,
     request: Request,
@@ -233,14 +233,16 @@ def messages(
         items = rows[cursor : cursor + limit]
         more = cursor + limit < len(rows)
     else:
-        rows = db.scalars(
-            select(ChatMessage)
+        rows = db.execute(
+            select(ChatMessage, TaskResult.payload["personal_updates"])
+            .outerjoin(TaskResult, (TaskResult.request_id == ChatMessage.request_id) & (ChatMessage.role == "assistant"))
             .where(ChatMessage.session_id == chat.id)
             .order_by(ChatMessage.created_at, ChatMessage.id)
             .offset(cursor)
             .limit(limit + 1)
         ).all()
-        items, more = [serialize_message(row) for row in rows[:limit]], len(rows) > limit
+        items = [{**serialize_message(row), "personal_updates": notices or []} for row, notices in rows[:limit]]
+        more = len(rows) > limit
     return {"items": items, "next_cursor": str(cursor + limit) if more else None}
 
 
