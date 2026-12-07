@@ -322,6 +322,10 @@ def merge_import(db: Session, job_id: str, games: list[SteamGame]) -> dict:
     )
     link.last_success_at = now()
     job.status, job.counts, job.finished_at = "succeeded", counts, now()
+    if counts["added"] or counts["updated"]:
+        from .library_analysis import mark_library_changed
+
+        mark_library_changed(db, user.id)
     db.commit()
     return counts
 

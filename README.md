@@ -18,6 +18,12 @@ docker compose up -d --build
 
 访问 [http://localhost:8080](http://localhost:8080)，可体验示例游戏库或注册个人账户。首次启动自动迁移数据库并创建公开示例数据；真实 Steam 导入需在网页配置个人 Key 或在 `.env` 配置站点 `STEAM_WEB_API_KEY`，关联 Steam 后选择游戏导入。
 
+## 库内推荐
+
+在后端 `.env` 填写 `RECOMMENDATION_MODEL_BASE_URL`、`RECOMMENDATION_MODEL_API_KEY`、`RECOMMENDATION_MODEL` 和 `TAVILY_API_KEY`。模型地址填写提供方的 OpenAI 兼容基础地址，应用会追加 `/chat/completions`。模型须支持 JSON 输出。可用同一组体验用例分别切换千问和 DeepSeek，比较条件解析、依据质量和用时。
+
+重建或重启容器后，在游戏库打开「游戏库分析」并完成 AI 授权，即可启动后台分析。打开「找一款游戏」可以发起库内推荐、查看检索进度和引用。推荐会按需触发缺失或过期分析的刷新。分析周期由 `LIBRARY_ANALYSIS_REFRESH_DAYS` 控制，默认 7 天。
+
 停止服务：`docker compose down`，数据保留在 Docker 卷中。
 
 ## 接口文档
@@ -35,11 +41,12 @@ docker compose up -d --build
 - Steam 身份关联、个人 Key 管理、选择性导入游戏库与游玩时长。
 - 整体偏好及单款游戏状态、章节、进度、目标等记录，支持锁定、修改历史、撤销、提案审核与管理策略。
 - 多会话、任务状态、SSE、取消和建议队列宿主；数据导出与账户删除。
+- 按用户保存的整库分析，以及 LangGraph 库内推荐。模型和 Tavily 配置好后可通过推荐聊天使用。
 
 未实现或未完成：
 
-- 推荐 Agent、攻略 Agent 的模型、检索和工作流尚未接入；生成请求返回 `501 MODULE_NOT_IMPLEMENTED`，不会自动生成推荐、攻略或个人记录提案。
-- 归档、Steam AppID 绑定、聊天保留设置、AI 外发同意设置及 Steam 解除关联已有后端接口，网页入口尚未完整提供。
+- 攻略 Agent 仍为预留模块。库外推荐和对话驱动的个人记录提案属于后续功能。
+- 归档、Steam AppID 绑定、聊天保留设置及 Steam 解除关联已有后端接口，网页入口尚未完整提供。
 
 ## 项目架构
 

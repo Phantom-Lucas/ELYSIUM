@@ -24,6 +24,10 @@ import type { ImageNotice } from "./library-ui";
 import { enhanceSteamUI } from "./steam-ui";
 import type { SteamKeyNotice } from "./steam-ui";
 import { enhanceSteamSelection, filteredSteamGames, newSteamSelection } from "./steam-selection";
+import {
+  renderLibraryAnalysis, renderRecommendationChat, renderRecommendationProgress,
+} from "./recommendation-ui";
+import type { LibraryAnalysis } from "./recommendation-ui";
 
 /** Original HTML presentation, with service calls kept outside the templates. */
 export function mountReferenceApp(root: HTMLElement) {
@@ -74,6 +78,11 @@ export function mountReferenceApp(root: HTMLElement) {
   const pendingButtons = new WeakMap<HTMLButtonElement, { text: string; disabled: boolean }>();
   const streams = new Set<EventSource>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
+  let analysisOpen = false;
+  let analysis: LibraryAnalysis | null = null;
+  let analysisLoading = false;
+  let analysisPoll: ReturnType<typeof setTimeout> | undefined;
+  let consentPending = false;
   function formKey(form: HTMLFormElement) {
     return JSON.stringify([
       view.state.page,
@@ -214,6 +223,12 @@ export function mountReferenceApp(root: HTMLElement) {
     enhanceLibraryVisibility(root, view, libraryShowHidden, visibilityPending);
     enhancePersonalRecords(root, view, capabilities?.modules.personal_info.available === true);
     privacy.render(user, view.state.page === "profile" && view.state.profileTab === "settings");
+    if (user && view.state.page === "library" && capabilities?.library_analysis)
+      renderLibraryAnalysis(root, analysisOpen, analysis, analysisLoading, user.settings.ai_context_consent);
+    if (user && view.state.page === "recommend" && capabilities?.modules.recommendation.available) {
+      const chat = view.current();
+      if (chat) renderRecommendationChat(root, chat, user.settings.ai_context_consent);
+    }
     applyPendingForms();
   }
   function notify(message: string) {
@@ -284,6 +299,8 @@ export function mountReferenceApp(root: HTMLElement) {
     view.state.toast = "";
     if (id) view.state.game = id;
     render();
+    if (page === "library" && analysisOpen && capabilities?.library_analysis)
+      void loadLibraryAnalysis().catch(fail);
     if (page === "import" && capabilities?.mode === "real") void refreshSteam().catch(fail);
     if (capabilities?.modules.personal_info.available) {
       if (page === "profile") void personal.refresh().then(render).catch(fail);
@@ -496,16 +513,35 @@ export function mountReferenceApp(root: HTMLElement) {
         ...result.items.map(uiChat),
       ];
   }
-  async function messages(chat: ViewChat) {
+  async function messages(chat: ViewChat, restore = true) {
     if (!chat.serverId) return;
     const result = await api<{ items: Message[] }>(
       `/chat-sessions/${chat.serverId}/messages`,
     );
-    if (!disposed)
-      chat.messages = result.items.map((value) => ({
-        role: value.role,
-        text: value.content,
-      }));
+    if (disposed) return;
+    chat.messages = result.items.map((value) => ({ role: value.role, text: value.content }));
+    chat.recommendationCandidates = [];
+    if (chat.type !== "rec" || !capabilities?.modules.recommendation.available) return;
+    if (restore && !chat.recommendationBatch) {
+      const replies = result.items.filter((item) => item.role === "assistant" && item.request_id).slice(-3).reverse();
+      for (const reply of replies) {
+        try {
+          const task = await api<{ result: AgentResult | null }>(`/requests/${reply.request_id}`);
+          if (disposed) return;
+          if (task.result?.candidates.length) {
+            chat.recommendationBatch = { requestId: reply.request_id, result: task.result };
+            break;
+          }
+        } catch (error) {
+          if (!(error instanceof ApiError && [404, 410].includes(error.status))) throw error;
+        }
+      }
+    }
+    const batch = chat.recommendationBatch;
+    if (batch) {
+      const index = result.items.findIndex((item) => item.role === "assistant" && item.request_id === batch.requestId);
+      if (index >= 0) resultMessage(chat, batch.result, index);
+    }
   }
   async function createChat(type: "rec" | "guide", gameId?: string) {
     const target = view.game(gameId || view.state.game);
@@ -537,8 +573,9 @@ export function mountReferenceApp(root: HTMLElement) {
     await messages(chat);
     navigate(type === "rec" ? "recommend" : "guide", targetId);
   }
-  function resultMessage(chat: ViewChat, result: AgentResult) {
+  function resultMessage(chat: ViewChat, result: AgentResult, index: number) {
     if (!result.candidates.length) return;
+    chat.recommendationCandidates = result.candidates;
     const ids: string[] = [];
     chat.reasons = {};
     for (const candidate of result.candidates) {
@@ -551,7 +588,7 @@ export function mountReferenceApp(root: HTMLElement) {
           name: candidate.title,
           tags: "",
           hours: null,
-          owned: false,
+          owned: candidate.ownership === "owned",
           manual: false,
           last: 0,
         };
@@ -560,17 +597,20 @@ export function mountReferenceApp(root: HTMLElement) {
       ids.push(game.id);
       chat.reasons[game.id] = candidate.reason;
     }
-    if (chat.messages.at(-1)?.role === "assistant") chat.messages.pop();
-    chat.messages.push({
+    chat.messages[index] = {
       role: "assistant",
       text: result.content,
       kind: "results",
       ids,
-    });
+    };
   }
   async function send(text: string, action?: string) {
     const chat = view.current();
     if (!chat || !text.trim() || chat.pending) return;
+    if (chat.type === "rec" && capabilities?.modules.recommendation.available && !user?.settings.ai_context_consent) {
+      notify("请先在推荐页同意 AI 授权。");
+      return;
+    }
     if (!chat.serverId) {
       const target = view.game(chat.game || "");
       const value = await post<Chat>("/chat-sessions", {
@@ -635,12 +675,15 @@ export function mountReferenceApp(root: HTMLElement) {
     } catch (error) {
       if (error instanceof ApiError && error.status === 501)
         notify(
-          `${chat.type === "rec" ? "推荐" : "攻略"} Agent 仅预留接口，尚未接入。`,
+          chat.type === "rec" && capabilities?.library_analysis
+            ? "推荐需要后端配置模型和 Tavily 搜索。"
+            : `${chat.type === "rec" ? "推荐" : "攻略"} Agent 仅预留接口，尚未接入。`,
         );
       else throw error;
       return;
     }
     chat.pending = true;
+    chat.recommendationProgress = [];
     chat.requestId = task.request_id;
     chat.draft = "";
     chat.messages.push({ role: "user", text });
@@ -648,13 +691,13 @@ export function mountReferenceApp(root: HTMLElement) {
     const source = new EventSource(task.events_url, { withCredentials: true });
     streams.add(source);
     const finish = async (result: AgentResult | null) => {
+      if (!streams.delete(source)) return;
       source.close();
-      streams.delete(source);
       chat.pending = false;
-      await messages(chat);
       await loadLibrary();
       await loadQueue();
-      if (result) resultMessage(chat, result);
+      if (result?.candidates.length) chat.recommendationBatch = { requestId: task.request_id, result };
+      await messages(chat, false);
       render();
     };
     source.addEventListener("result", (event) => {
@@ -663,9 +706,15 @@ export function mountReferenceApp(root: HTMLElement) {
     source.addEventListener("snapshot", (event) => {
       void finish(JSON.parse((event as MessageEvent).data).result).catch(fail);
     });
+    if (chat.type === "rec") source.addEventListener("status", (event) => {
+      const { data } = JSON.parse((event as MessageEvent).data);
+      if (typeof data?.message !== "string" || chat.requestId !== task.request_id || !streams.has(source)) return;
+      chat.recommendationProgress = [...(chat.recommendationProgress || []), data.message].slice(-14);
+      if (view.state.page === "recommend" && view.current() === chat) renderRecommendationProgress(root, chat);
+    });
     source.addEventListener("error", () => {
+      if (!streams.delete(source)) return;
       source.close();
-      streams.delete(source);
       chat.pending = false;
       notify("本轮执行未完成，已有记录和条件已保留。");
     });
@@ -792,6 +841,9 @@ export function mountReferenceApp(root: HTMLElement) {
     imageRequest?.abort();
     for (const timer of timers) clearTimeout(timer);
     timers.clear();
+    clearTimeout(analysisPoll);
+    analysisOpen = analysisLoading = consentPending = false;
+    analysis = null;
     if (siteCapabilities) setSiteCapabilities(siteCapabilities);
     authVersion++;
     personal.reset();
@@ -809,6 +861,28 @@ export function mountReferenceApp(root: HTMLElement) {
     libraryShowHidden = visibilityPending = false;
     navigate("login");
   }
+  async function loadLibraryAnalysis(refresh = false) {
+    if (analysisLoading || !user) return;
+    clearTimeout(analysisPoll);
+    const version = authVersion;
+    analysisLoading = true;
+    if (refresh || !analysis) render();
+    try {
+      const result = refresh
+        ? await post<LibraryAnalysis>("/library-analysis/refresh")
+        : await api<LibraryAnalysis>("/library-analysis");
+      if (disposed || version !== authVersion) return;
+      analysis = result;
+      if (analysisOpen && view.state.page === "library" && ["queued", "running"].includes(result.status)) {
+        analysisPoll = setTimeout(() => void loadLibraryAnalysis().catch(fail), 2500);
+      }
+    } finally {
+      if (!disposed && version === authVersion) {
+        analysisLoading = false;
+        if (view.state.page === "library") render();
+      }
+    }
+  }
   // Event delegation uses the reference attributes for templates and extensions.
   async function click(event: MouseEvent) {
     const button = (event.target as Element).closest<HTMLElement>(
@@ -820,6 +894,31 @@ export function mountReferenceApp(root: HTMLElement) {
       id = button.dataset.id,
       chat = view.current();
     view.state.toast = "";
+    if (action === "library-analysis") {
+      analysisOpen = !analysisOpen;
+      render();
+      if (analysisOpen) await loadLibraryAnalysis();
+      else clearTimeout(analysisPoll);
+      return;
+    }
+    if (action === "refresh-library-analysis") {
+      await loadLibraryAnalysis(true);
+      return;
+    }
+    if (action === "recommendation-consent") {
+      if (!user || consentPending) return;
+      const version = authVersion;
+      consentPending = true;
+      try {
+        const saved = await patch<User>("/me/settings", { ai_context_consent: !user.settings.ai_context_consent });
+        if (disposed || version !== authVersion) return;
+        user = saved;
+        render();
+      } finally {
+        if (version === authVersion) consentPending = false;
+      }
+      return;
+    }
     if (action === "toggle-game-hidden") {
       const game = view.game(view.state.game);
       if (!game?.raw || visibilityPending) return;
@@ -1354,6 +1453,7 @@ export function mountReferenceApp(root: HTMLElement) {
     .catch(fail);
   return () => {
     disposed = true;
+    clearTimeout(analysisPoll);
     privacy.reset();
     generation++;
     imageRequest?.abort();

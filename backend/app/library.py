@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .core import AppError, now
+from .library_analysis import mark_library_changed
 from .conversations import remove_chat
 from .models import ChatSession, GameFact, GameRef, LibraryEntry, PlatformSnapshot, QueueItem, SuggestedQueue, User
 from .schemas import LibraryCreate, LibraryUpdate, ResolveGame
@@ -161,6 +162,7 @@ def create_entry(
     try:
         db.flush()
         save_user_facts(db, entry, body.model_dump(exclude_unset=True))
+        mark_library_changed(db, actor.user.id)
         db.commit()
     except IntegrityError as error:
         raise AppError(409, "GAME_ALREADY_IN_LIBRARY", "这款游戏已在游戏库中") from error
@@ -205,7 +207,10 @@ def edit(
                 raise AppError(422, "INVALID_NAME", "请输入游戏名称")
             entry.name_overridden = True
         setattr(entry, key, value)
-    save_user_facts(db, entry, body.model_dump(exclude_unset=True))
+    changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    save_user_facts(db, entry, changes)
+    if changes.keys() & {"tags", "manual_playtime_minutes", "display_name", "ownership"}:
+        mark_library_changed(db, actor.user.id)
     entry.revision += 1
     db.commit()
     return entry_payload(db, entry)
@@ -242,6 +247,7 @@ async def delete_entry(
     # FK cascades delete the entry's platform snapshot, facts and custom image.
     # Shared Steam identities and other users' data remain independent.
     db.delete(entry)
+    mark_library_changed(db, actor.user.id, removed_game=True)
     db.commit()
 
 
@@ -268,5 +274,6 @@ def resolve(
         )
     # Keep the library entry id stable, so future personal records retain their owner and target.
     entry.game_ref, entry.revision = reference.id, entry.revision + 1
+    mark_library_changed(db, actor.user.id)
     db.commit()
     return entry_payload(db, entry)

@@ -1,5 +1,6 @@
 import type { Game } from "../api/client";
 import type { components } from "../api/generated";
+import type { AgentResult, Candidate } from "../api/contracts";
 export interface ViewItem {
   id: string;
   category: string;
@@ -64,6 +65,9 @@ export interface ViewChat {
   draft: string;
   requestId?: string;
   reasons?: Record<string, string>;
+  recommendationProgress?: string[];
+  recommendationCandidates?: Candidate[];
+  recommendationBatch?: { requestId: string; result: AgentResult };
 }
 export interface ReferenceState {
   page: string;

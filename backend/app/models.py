@@ -128,6 +128,23 @@ class GameFact(Identified, Base):
     availability: Mapped[str] = mapped_column(String(24), default="available")
 
 
+class LibraryAnalysis(Base):
+    __tablename__ = "library_analyses"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(24), default="queued")
+    dirty: Mapped[bool] = mapped_column(Boolean, default=False)
+    result: Mapped[dict | None] = mapped_column(JSON_VALUE)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SteamPlaytimeEstimate(Base):
+    __tablename__ = "steam_playtime_estimates"
+    app_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    data: Mapped[dict] = mapped_column(JSON_VALUE)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ImportJob(Identified, Base):
     __tablename__ = "import_jobs"
     __table_args__ = (

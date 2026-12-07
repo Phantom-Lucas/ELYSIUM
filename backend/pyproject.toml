@@ -12,6 +12,7 @@ dependencies = [
   "sqlalchemy>=2.0,<2.1", "alembic>=1.14,<2", "psycopg[binary]>=3.2,<4",
   "httpx>=0.28,<1", "pydantic-settings>=2.7,<3", "argon2-cffi>=23.1,<26",
   "defusedxml>=0.7,<1", "cryptography>=50,<51",
+  "langgraph>=1.1,<2",
 ]
 
 [project.optional-dependencies]

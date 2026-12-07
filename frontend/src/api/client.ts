@@ -81,6 +81,7 @@ export interface User {
 export interface Capabilities {
   mode: "unified" | "real" | "demo";
   demo_available?: boolean;
+  library_analysis?: boolean;
   steam_configured: boolean;
   modules: Record<
     "recommendation" | "guide" | "personal_info",

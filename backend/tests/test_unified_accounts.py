@@ -69,7 +69,7 @@ def test_same_import_endpoint_routes_by_account_never_by_user_supplied_scenario(
         demo = TestClient(app)
         write(demo, "POST", "/auth/demo")
         # Use the lifespan-owning client's event loop for the background demo import.
-        saved_cookies = httpx.Cookies(personal.cookies)
+        saved_cookies = personal.cookies
         personal.cookies = demo.cookies
         result = wait_import(personal, write(personal, "POST", "/integrations/steam/imports?scenario=timeout", headers={"Idempotency-Key": str(uuid4())}))
         personal.cookies = saved_cookies

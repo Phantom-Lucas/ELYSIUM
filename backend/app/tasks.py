@@ -223,6 +223,19 @@ class OwnedTools:
                 return {"availability": "empty", "game_ref": game_ref}
             return entry_payload(db, entry)
 
+    async def list_recommendation_candidates(self):
+        from dataclasses import asdict
+
+        from .library_analysis import read_library_games
+
+        self.check()
+        with self.app.state.db.session() as db:
+            return [asdict(game) for game in read_library_games(db, self.subject.user_id, candidates_only=True)]
+
+    async def query_library_analysis(self):
+        self.check()
+        return self.app.state.library_analysis.request(self.subject.user_id, summary=True)
+
     async def query_personal_context(self, scope, entry_id=None, categories=None):
         self.check()
         if entry_id:
@@ -280,6 +293,8 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                     state[key] = value
             if turn.action == "replace":
                 state["excluded_game_refs"] = list(state.get("shown_game_refs", []))
+            elif turn.action == "recommend":
+                state.pop("excluded_game_refs", None)
             if turn.feedback:
                 state["last_feedback"] = turn.feedback
             current = {

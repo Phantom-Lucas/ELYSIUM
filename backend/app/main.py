@@ -10,9 +10,10 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 
-from . import accounts, conversations, library, personal_info, privacy, steam_routes
+from . import accounts, conversations, library, library_analysis_routes, personal_info, privacy, steam_routes
 from .core import AppError, Database, Settings, now, uid
 from .integrations.unimplemented import Providers
+from .library_analysis import LibraryAnalysisService
 from .models import (
     Base,
     GameFact,
@@ -78,6 +79,8 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
         await privacy.maintenance(app)
         if settings.app_mode in {"unified", "demo"}:
             seed_demo(app)
+        app.state.library_analysis.recover()
+        app.state.runtime.spawn(app.state.library_analysis.maintain())
         app.state.runtime.spawn(privacy.maintenance_loop(app))
         yield
         await app.state.runtime.stop()
@@ -114,7 +117,12 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
     def legacy_openapi():
         return app.openapi()
     app.state.settings, app.state.db, app.state.runtime = settings, db, Runtime()
+    app.state.library_analysis = LibraryAnalysisService(db, app.state.runtime, settings)
     app.state.providers = providers or Providers()
+    if providers is None:
+        from .integrations.recommendation import RecommendationAgent
+
+        app.state.providers.recommendation = RecommendationAgent(settings)
     if app.state.providers.personal_info is None:
         app.state.providers.personal_info = StoredPersonalInfo(db)
     app.state.steam = steam or RealSteam(settings)
@@ -187,6 +195,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
     for router in (
         accounts.router,
         library.router,
+        library_analysis_routes.router,
         steam_routes.router,
         conversations.router,
         personal_info.router,
@@ -200,6 +209,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
             "mode": settings.app_mode,
             "steam_configured": bool(settings.steam_web_api_key),
             "demo_available": settings.app_mode in {"unified", "demo"},
+            "library_analysis": True,
             "modules": {
                 key: {"available": bool(getattr(app.state.providers, key).available)}
                 for key in ("recommendation", "guide", "personal_info")

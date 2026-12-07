@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     steam_web_api_key: str = ""
     steam_http_timeout_seconds: int = 15
     steam_import_deadline_seconds: int = 60
+    recommendation_model_base_url: str = ""
+    recommendation_model_api_key: str = ""
+    recommendation_model: str = ""
+    tavily_api_key: str = ""
+    library_analysis_refresh_days: int = 7
     chat_retention_days: int = 30
     log_retention_days: int = 30
     backup_retention_days: int = 30

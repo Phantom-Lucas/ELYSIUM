@@ -4,12 +4,12 @@ import time
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .core import AppError, digest, now, token
-from .models import AuthSession, ChatSession, SuggestedQueue, TaskRequest, User
+from .models import AuthSession, ChatSession, LibraryAnalysis, SuggestedQueue, TaskRequest, User
 from .schemas import Credentials, SettingsUpdate, UserResponse
 from .security import COOKIE, CSRF_COOKIE, Principal, db_session, password_hasher, principal, verify_password
 
@@ -141,6 +141,11 @@ def settings(
     for key, value in body.model_dump(exclude_none=True).items():
         setattr(actor.user, key, value)
     if body.ai_context_consent is False:
+        db.execute(
+            update(LibraryAnalysis)
+            .where(LibraryAnalysis.user_id == actor.user.id, LibraryAnalysis.status.in_(("queued", "running")))
+            .values(status="failed", dirty=True, finished_at=now())
+        )
         active = db.scalars(
             select(TaskRequest)
             .join(ChatSession)

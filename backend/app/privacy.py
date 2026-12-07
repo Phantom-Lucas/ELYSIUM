@@ -24,6 +24,7 @@ from .models import (
     ExportJob,
     GameFact,
     ImportJob,
+    LibraryAnalysis,
     LibraryEntry,
     PlatformSnapshot,
     QueueItem,
@@ -125,10 +126,12 @@ async def create_export(app, subject: Subject, job_id: str):
                 )
             ).all()
             chat_ids = [chat.id for chat in chats]
+            analysis = db.get(LibraryAnalysis, user.id)
             payload = {
                 "exported_at": now().isoformat(),
                 "user": record(user, ("password_hash",)),
                 "library": [record(entry) for entry in entries],
+                "library_analysis": analysis.result if analysis else None,
                 "platform_data": [
                     record(row)
                     for row in db.scalars(
