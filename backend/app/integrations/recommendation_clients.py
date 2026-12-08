@@ -20,20 +20,26 @@ class ChatCompletionModel:
         return bool(self.key and self.name and urlsplit(self.base_url).scheme in {"http", "https"})
 
     async def json(self, instructions: str, data: dict, *, max_tokens: int = 800) -> dict:
+        payload = {
+            "model": self.name,
+            "messages": [
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+            ],
+            "response_format": {"type": "json_object"},
+            "max_tokens": max_tokens,
+        }
+        if urlsplit(self.base_url).hostname == "api.deepseek.com" and self.name.startswith(
+            ("deepseek-flash", "deepseek-v4-")
+        ):
+            # Structured extraction leaves the token budget for the JSON answer.
+            payload["thinking"] = {"type": "disabled"}
         try:
             async with httpx.AsyncClient(timeout=6 if self.guide else 8, trust_env=False) as client:
                 response = await client.post(
                     f"{self.base_url}/chat/completions",
                     headers={"Authorization": f"Bearer {self.key}"},
-                    json={
-                        "model": self.name,
-                        "messages": [
-                            {"role": "system", "content": instructions},
-                            {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
-                        ],
-                        "response_format": {"type": "json_object"},
-                        "max_tokens": max_tokens,
-                    },
+                    json=payload,
                 )
                 response.raise_for_status()
                 result = json.loads(response.json()["choices"][0]["message"]["content"])

@@ -251,8 +251,123 @@ def test_duration_requires_a_single_session_and_uses_the_upper_bound():
     assert supported_duration("Each round takes at least 25 minutes.", 25) is None
 
 
+def test_specific_gameplay_requires_evidence_even_when_history_favors_other_games(app, client, register):
+    colony_id, outside_id = 8290, 8291
+    mechanic = "经营并指挥会自主执行任务的角色"
+    gameplay_quote = "Manage a colony by assigning priorities to workers who perform tasks autonomously."
+    save_quote = "Save your colony progress and resume in a later session."
+
+    class GameplayModel:
+        async def json(self, _instructions, data, **_):
+            if "request" in data:
+                return {
+                    "experience": ["management", "colony sim"], "required_gameplay": mechanic,
+                    "search_terms": "colony management autonomous workers assign jobs",
+                    "alternate_terms": "colonists work tab assigned jobs",
+                    "target_minutes": 60, "continue_later": True,
+                }
+            assert data["required_gameplay"] == mechanic
+            facts = []
+            for game in data["games"]:
+                index = game["game"]
+                supporting = next((source["source"] for source in game["sources"] if gameplay_quote in source["excerpt"]), None)
+                if supporting:
+                    facts.extend([
+                        {"game": index, "source": supporting, "quote": gameplay_quote, "gameplay_match": True},
+                        {"game": index, "source": supporting, "quote": save_quote, "continuable": True},
+                    ])
+                else:
+                    # Even a positive verdict cannot use a quote that this source did not contain.
+                    facts.append({"game": index, "source": 1, "quote": gameplay_quote, "gameplay_match": True})
+            return {"facts": facts}
+
+        available = True
+
+    class GameplaySearch:
+        available = True
+        matching_evidence = True
+        failed = False
+
+        async def search(self, query):
+            if self.failed:
+                raise httpx.ConnectTimeout("fixture")
+            if query.startswith("Steam games "):
+                assert "autonomous workers" in query
+                return [self.source(outside_id), self.source(colony_id)] if self.matching_evidence else []
+            app_id = int(re.search(r"Steam AppID (\d+)", query)[1])
+            if query.endswith("colonists work tab assigned jobs guide") and app_id == colony_id and self.matching_evidence:
+                return [{
+                    "url": f"https://steamcommunity.com/app/{app_id}/guides/",
+                    "title": "Public gameplay guide", "content": f"{gameplay_quote} {save_quote}",
+                }]
+            if app_id != colony_id and self.matching_evidence:
+                return [self.source(app_id), {
+                    "url": f"https://steamcommunity.com/app/{app_id}/discussions/1/",
+                    "title": f"Public Steam title {app_id} mod tutorial", "content": f"This mod adds jobs. {gameplay_quote}",
+                }]
+            return [self.source(app_id)]
+
+        def source(self, app_id):
+            return {
+                "url": f"https://store.steampowered.com/app/{app_id}/",
+                "title": f"Public Steam title {app_id}",
+                "content": "A science fiction management game."
+                if app_id in {colony_id, outside_id} else "Race cars through an open world.",
+            }
+
+    enable_ai(client)
+    agent = RecommendationAgent(app.state.settings)
+    agent.model, agent.search = GameplayModel(), GameplaySearch()
+    app.state.providers.recommendation = agent
+    for index in range(7):
+        write(client, "POST", "/library", {
+            "display_name": f"Racing Game {index}", "steam_app_id": 8200 + index, "tags": "冒险 / 多人",
+        }).raise_for_status()
+    write(client, "POST", "/library", {
+        "display_name": "Owned Colony Game", "steam_app_id": colony_id,
+    }).raise_for_status()
+    with app.state.db.session() as db:
+        db.add(LibraryAnalysis(
+            user_id=register["id"], status="ready", dirty=False, updated_at=now(),
+            result={"total": 8, "preferences": [{"tag": "冒险", "weight": 9}], "games": []},
+        ))
+        db.commit()
+    chat = write(client, "POST", "/chat-sessions", {"kind": "recommendation"}).raise_for_status().json()
+
+    def turn(**conditions):
+        task = write(client, "POST", f"/chat-sessions/{chat['id']}/turns", {
+            "client_request_id": str(uuid4()), "action": "recommend", "conditions": conditions,
+            "message": "我最近有点想玩经营类的游戏，就是可以让小人们自己动，我只负责指挥，"
+                       "我大概一次能玩一个小时左右，希望能多次的玩",
+        }).raise_for_status().json()
+        return wait_for(
+            lambda: client.get(f"/api/v1/requests/{task['request_id']}"),
+            lambda row: row["status"] not in {"queued", "running"},
+        )["result"]
+
+    result = turn()
+    assert result["kind"] == "recommendation_batch", result
+    assert [item["title"] for item in result["candidates"]] == ["Owned Colony Game"]
+    option = result["candidates"][0]
+    assert "指挥会自主执行任务" in option["reason"] and "跨多次游玩" in option["reason"]
+    assert "单局用时尚未核实" in option["limitations"]
+    assert {item["excerpt"] for item in option["evidence"]} == {gameplay_quote, save_quote}
+    assert turn(available_minutes=60)["kind"] == "clarification"
+    queue = client.get("/api/v1/suggested-queue").json()
+    agent.search.matching_evidence = False
+    missing = turn()
+    assert missing["kind"] == "clarification" and mechanic in missing["content"]
+    assert missing["candidates"] == []
+    agent.search.failed = True
+    unavailable = turn()
+    assert "网页搜索暂时没有响应" in unavailable["content"]
+    assert client.get("/api/v1/suggested-queue").json() == queue
+
+
 @pytest.mark.parametrize(
-    "host, model", [("qwen.example", "qwen-plus"), ("deepseek.example", "deepseek-chat")]
+    "host, model", [
+        ("qwen.example", "qwen-plus"), ("deepseek.example", "deepseek-chat"), ("api.deepseek.com", "deepseek-flash"),
+    ]
 )
 async def test_model_configuration_and_tavily_use_their_respective_http_contracts(monkeypatch, host, model):
     async_client = httpx.AsyncClient
@@ -264,6 +379,10 @@ async def test_model_configuration_and_tavily_use_their_respective_http_contract
         if request.url.host == host:
             assert request.headers["Authorization"] == "Bearer model-fixture"
             assert payload["model"] == model and payload["response_format"] == {"type": "json_object"}
+            if host == "api.deepseek.com":
+                assert payload["thinking"] == {"type": "disabled"}
+            else:
+                assert "thinking" not in payload
             return httpx.Response(200, json={"choices": [{"message": {"content": '{"minutes":25}'}}]})
         assert request.headers["Authorization"] == "Bearer search-fixture"
         assert payload["query"] == "Steam AppID 620 单局时长"
