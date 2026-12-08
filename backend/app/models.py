@@ -145,6 +145,16 @@ class SteamPlaytimeEstimate(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class SteamGameMetadata(Base):
+    __tablename__ = "steam_game_metadata"
+    app_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    status: Mapped[str] = mapped_column(String(24), index=True, default="queued")
+    data: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    queued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ai_requested_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
 class ImportJob(Identified, Base):
     __tablename__ = "import_jobs"
     __table_args__ = (

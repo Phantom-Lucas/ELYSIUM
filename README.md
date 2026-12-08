@@ -20,11 +20,17 @@ docker compose up -d --build
 
 ## 库内推荐
 
-在后端 `.env` 填写 `RECOMMENDATION_MODEL_BASE_URL`、`RECOMMENDATION_MODEL_API_KEY`、`RECOMMENDATION_MODEL` 和 `TAVILY_API_KEY`。模型地址填写提供方的 OpenAI 兼容基础地址，应用会追加 `/chat/completions`。模型须支持 JSON 输出。可用同一组体验用例分别切换千问和 DeepSeek，比较条件解析、依据质量和用时。
+在项目根目录的 `.env` 填写 `RECOMMENDATION_MODEL_BASE_URL`、`RECOMMENDATION_MODEL_API_KEY`、`RECOMMENDATION_MODEL` 和 `TAVILY_API_KEY`。模型地址填写提供方的 OpenAI 兼容基础地址，应用会追加 `/chat/completions`。模型须支持 JSON 输出。可用同一组体验用例分别切换千问和 DeepSeek，比较条件解析、依据质量和用时。
 
 重建或重启容器后，在游戏库打开「游戏库分析」并完成 AI 授权，即可启动后台分析。打开「找一款游戏」可以发起库内推荐、查看检索进度和引用。推荐会按需触发缺失或过期分析的刷新。分析周期由 `LIBRARY_ANALYSIS_REFRESH_DAYS` 控制，默认 7 天。
 
 停止服务：`docker compose down`，数据保留在 Docker 卷中。
+
+## 完善游戏信息
+
+真实 Steam 游戏入库后，后台会按 AppID 补充商店简介、官方类型和玩法标签。游戏库中的「完善游戏信息」可补齐已入库的游戏，也可重试缺失的字段。配置模型和 Tavily 并开启 AI 授权后，点击按钮可以用公开资料补充商店缺少的简介或标签。
+
+详情页提供资料来源。补充标签会用于推荐初筛和游戏库分析，个人手写标签和说明可以继续单独编辑。
 
 ## 游戏攻略
 

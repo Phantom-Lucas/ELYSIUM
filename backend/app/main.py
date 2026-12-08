@@ -10,8 +10,9 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 
-from . import accounts, conversations, library, library_analysis_routes, personal_info, privacy, steam_routes
+from . import accounts, conversations, game_metadata_routes, library, library_analysis_routes, personal_info, privacy, steam_routes
 from .core import AppError, Database, Settings, now, uid
+from .game_metadata import GameMetadataService
 from .integrations.unimplemented import Providers
 from .library_analysis import LibraryAnalysisService
 from .models import (
@@ -80,7 +81,9 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
         if settings.app_mode in {"unified", "demo"}:
             seed_demo(app)
         app.state.library_analysis.recover()
+        app.state.game_metadata.recover()
         app.state.runtime.spawn(app.state.library_analysis.maintain())
+        app.state.runtime.spawn(app.state.game_metadata.maintain())
         app.state.runtime.spawn(privacy.maintenance_loop(app))
         yield
         await app.state.runtime.stop()
@@ -118,6 +121,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
         return app.openapi()
     app.state.settings, app.state.db, app.state.runtime = settings, db, Runtime()
     app.state.library_analysis = LibraryAnalysisService(db, app.state.runtime, settings)
+    app.state.game_metadata = GameMetadataService(db, settings)
     app.state.providers = providers or Providers()
     if providers is None:
         from .integrations.guide import GuideAgent
@@ -198,6 +202,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
         accounts.router,
         library.router,
         library_analysis_routes.router,
+        game_metadata_routes.router,
         steam_routes.router,
         conversations.router,
         personal_info.router,
@@ -212,6 +217,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
             "steam_configured": bool(settings.steam_web_api_key),
             "demo_available": settings.app_mode in {"unified", "demo"},
             "library_analysis": True,
+            "game_metadata": True,
             "modules": {
                 key: {"available": bool(getattr(app.state.providers, key).available)}
                 for key in ("recommendation", "guide", "personal_info")

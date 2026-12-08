@@ -33,6 +33,11 @@ def app(tmp_path):
         runtime_dir=tmp_path,
     )
     application = create_app(settings)
+
+    async def no_public_metadata(_app_id):
+        return {}
+
+    application.state.game_metadata.fetch = no_public_metadata
     yield application
     application.state.db.engine.dispose()
     with administrative.begin() as connection:

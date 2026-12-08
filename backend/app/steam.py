@@ -248,7 +248,7 @@ def game_reference(db: Session, app_id: int) -> GameRef:
     return game
 
 
-def merge_import(db: Session, job_id: str, games: list[SteamGame]) -> dict:
+def merge_import(db: Session, job_id: str, games: list[SteamGame], *, fetch_metadata=False) -> dict:
     preliminary = db.get(ImportJob, job_id)
     if preliminary is None:
         return {}
@@ -326,6 +326,10 @@ def merge_import(db: Session, job_id: str, games: list[SteamGame]) -> dict:
         from .library_analysis import mark_library_changed
 
         mark_library_changed(db, user.id)
+    if fetch_metadata and not user.is_demo:
+        from .game_metadata import queue_metadata
+
+        queue_metadata(db, [game.appid for game in games])
     db.commit()
     return counts
 
@@ -351,7 +355,9 @@ async def run_import(app, job_id: str, scenario: str, selected_games: list[Steam
             timeout=app.state.settings.steam_import_deadline_seconds,
         )
         with app.state.db.session() as db:
-            merge_import(db, job_id, games)
+            imported = merge_import(db, job_id, games, fetch_metadata=isinstance(adapter, RealSteam))
+        if imported and isinstance(adapter, RealSteam):
+            app.state.game_metadata.wake.set()
     except Exception as error:
         code = (
             error.code

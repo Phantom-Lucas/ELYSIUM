@@ -84,12 +84,21 @@ export interface Capabilities {
   mode: "unified" | "real" | "demo";
   demo_available?: boolean;
   library_analysis?: boolean;
+  game_metadata?: boolean;
   steam_configured: boolean;
   modules: Record<
     "recommendation" | "guide" | "personal_info",
     { available: boolean }
   >;
 }
+export type GameMetadataStatus = components["schemas"]["MetadataStatus"];
+
+export interface SourcedGameMetadata<T> {
+  value: T;
+  source: "steam_store" | "steamspy" | "inference";
+  url: string;
+}
+
 export interface Game {
   id: string;
   game_ref: string;
@@ -119,6 +128,13 @@ export interface Game {
     fetched_at: string;
   };
   personal_info: { availability: string };
+  store_metadata?: {
+    genres?: string[];
+    tags?: SourcedGameMetadata<string[]>;
+    description?: SourcedGameMetadata<string>;
+    url: string;
+    fetched_at: string | null;
+  } | null;
 }
 export interface LibraryPage {
   items: Game[];

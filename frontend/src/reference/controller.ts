@@ -3,6 +3,7 @@ import type {
   Capabilities,
   Chat,
   Game,
+  GameMetadataStatus,
   ImportJob,
   LibraryPage,
   Message,
@@ -17,7 +18,7 @@ import { createReferenceView } from "./view.js";
 import type { ViewChat, ViewGame } from "./view.js";
 import fixtures from "./games.json";
 import { personalInfoClient } from "./personal-info";
-import { enhanceLibraryUI, enhanceLibraryVisibility, readGameImage } from "./library-ui";
+import { enhanceLibraryUI, enhanceLibraryVisibility, readGameImage, renderGameMetadata } from "./library-ui";
 import { createPrivacyUI } from "./privacy-ui";
 import { enhancePersonalRecords, renderConversationPersonalInfo } from "./personal-record-ui";
 import type { ImageNotice } from "./library-ui";
@@ -83,6 +84,10 @@ export function mountReferenceApp(root: HTMLElement) {
   let analysis: LibraryAnalysis | null = null;
   let analysisLoading = false;
   let analysisPoll: ReturnType<typeof setTimeout> | undefined;
+  let gameMetadata: GameMetadataStatus | null = null;
+  let metadataLoading = false;
+  let metadataPoll: ReturnType<typeof setTimeout> | undefined;
+  let metadataNeedsReload = false;
   let consentPending = false;
   function formKey(form: HTMLFormElement) {
     return JSON.stringify([
@@ -221,6 +226,8 @@ export function mountReferenceApp(root: HTMLElement) {
     enhanceSteamUI(root, capabilities, steamState, steamLoading, steamKeyNotice, steamKeyClearing, view.state.importResult);
     enhanceSteamSelection(root, steamSelection, capabilities?.mode === "demo");
     enhanceLibraryUI(root, view, capabilities, imageBusy, imageNotice);
+    if (capabilities?.game_metadata && capabilities.mode === "real")
+      renderGameMetadata(root, view, gameMetadata, metadataLoading);
     enhanceLibraryVisibility(root, view, libraryShowHidden, visibilityPending);
     enhancePersonalRecords(root, view, capabilities?.modules.personal_info.available === true);
     privacy.render(user, view.state.page === "profile" && view.state.profileTab === "settings");
@@ -313,6 +320,8 @@ export function mountReferenceApp(root: HTMLElement) {
     render();
     if (page === "library" && analysisOpen && capabilities?.library_analysis)
       void loadLibraryAnalysis().catch(fail);
+    if (page === "library" && capabilities?.game_metadata)
+      void loadGameMetadata().catch(fail);
     if (page === "import" && capabilities?.mode === "real") void refreshSteam().catch(fail);
     if (capabilities?.modules.personal_info.available) {
       if (page === "profile") void personal.refresh().then(render).catch(fail);
@@ -327,7 +336,11 @@ export function mountReferenceApp(root: HTMLElement) {
         : undefined;
     const fact = (type: string) =>
       entry.facts?.find((value) => value.type === type)?.value;
-    const tags = fact("user_tags") ?? fact("tags") ?? fixture?.tags ?? "待补充";
+    const personalTags = fact("user_tags") ?? fact("tags") ?? fixture?.tags;
+    const storeTags = [...(entry.store_metadata?.tags?.value || []), ...(entry.store_metadata?.genres || [])];
+    const tags = storeTags.length
+      ? [...new Set([...(typeof personalTags === "string" ? personalTags.split(" / ") : []), ...storeTags])].filter(Boolean).join(" / ")
+      : personalTags;
     const note = fact("user_note"),
       manualTime = fact("user_playtime_minutes");
     const background = fact("user_background_image");
@@ -348,7 +361,7 @@ export function mountReferenceApp(root: HTMLElement) {
             : typeof manualTime === "number"
               ? manualTime / 60
               : null,
-      tags: typeof tags === "string" ? tags : "待补充",
+      tags: typeof tags === "string" && tags.trim() ? tags : "待补充",
       note: typeof note === "string" ? note : "",
       last: fixture
         ? 100 - fixtures.indexOf(fixture)
@@ -889,6 +902,8 @@ export function mountReferenceApp(root: HTMLElement) {
         if (result.status === "succeeded") resetSteamSelection();
       }
       render();
+      if (result.status === "succeeded" && capabilities?.game_metadata)
+        void loadGameMetadata().catch(fail);
     };
     await poll();
   }
@@ -901,6 +916,9 @@ export function mountReferenceApp(root: HTMLElement) {
     for (const timer of timers) clearTimeout(timer);
     timers.clear();
     clearTimeout(analysisPoll);
+    clearTimeout(metadataPoll);
+    gameMetadata = null;
+    metadataLoading = metadataNeedsReload = false;
     analysisOpen = analysisLoading = consentPending = false;
     analysis = null;
     if (siteCapabilities) setSiteCapabilities(siteCapabilities);
@@ -942,6 +960,34 @@ export function mountReferenceApp(root: HTMLElement) {
       }
     }
   }
+  async function loadGameMetadata(refresh = false) {
+    if (metadataLoading || !user || capabilities?.mode !== "real") return;
+    clearTimeout(metadataPoll);
+    const version = authVersion;
+    metadataLoading = true;
+    if (refresh) render();
+    try {
+      const result = refresh
+        ? await post<GameMetadataStatus>("/library-metadata/refresh")
+        : await api<GameMetadataStatus>("/library-metadata");
+      if (disposed || version !== authVersion) return;
+      const previous = gameMetadata;
+      gameMetadata = result;
+      if (result.queued || result.running) {
+        metadataPoll = setTimeout(() => void loadGameMetadata().catch(fail), 2500);
+      }
+      if (previous?.ready !== result.ready || previous?.partial !== result.partial) metadataNeedsReload = true;
+      if (metadataNeedsReload && view.state.page === "library") {
+        metadataNeedsReload = false;
+        await loadLibrary();
+      }
+    } finally {
+      if (!disposed && version === authVersion) {
+        metadataLoading = false;
+        if (view.state.page === "library") render();
+      }
+    }
+  }
   // Event delegation uses the reference attributes for templates and extensions.
   async function click(event: MouseEvent) {
     const button = (event.target as Element).closest<HTMLElement>(
@@ -962,6 +1008,10 @@ export function mountReferenceApp(root: HTMLElement) {
     }
     if (action === "refresh-library-analysis") {
       await loadLibraryAnalysis(true);
+      return;
+    }
+    if (action === "refresh-game-metadata") {
+      await loadGameMetadata(true);
       return;
     }
     if (action === "recommendation-consent") {
@@ -1521,6 +1571,7 @@ export function mountReferenceApp(root: HTMLElement) {
   return () => {
     disposed = true;
     clearTimeout(analysisPoll);
+    clearTimeout(metadataPoll);
     privacy.reset();
     generation++;
     imageRequest?.abort();

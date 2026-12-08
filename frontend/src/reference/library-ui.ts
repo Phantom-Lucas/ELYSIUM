@@ -1,7 +1,86 @@
-import type { Capabilities } from "../api/client";
+import type { Capabilities, GameMetadataStatus, SourcedGameMetadata } from "../api/client";
 import type { ReferenceView } from "./view.js";
 
 export interface ImageNotice { gameId: string; text: string; error: boolean }
+
+export function renderGameMetadata(root: HTMLElement, view: ReferenceView, status: GameMetadataStatus | null, busy: boolean) {
+  if (view.state.page === "library") {
+    const tools = root.querySelector(".el-tools");
+    if (!tools) return;
+    let button = tools.querySelector<HTMLButtonElement>('[data-action="refresh-game-metadata"]');
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = "el-quiet cursor-interaction";
+      button.dataset.action = "refresh-game-metadata";
+      button.dataset.extension = "game-metadata";
+      tools.append(button);
+    }
+    const active = (status?.queued ?? 0) + (status?.running ?? 0);
+    button.textContent = active ? "正在完善游戏信息" : "完善游戏信息";
+    button.disabled = busy || !!active || status?.total === 0;
+    let note = root.querySelector<HTMLElement>('[data-extension="game-metadata-status"]');
+    if (!status?.total) {
+      note?.remove();
+      return;
+    }
+    if (!note) {
+      note = document.createElement("p");
+      note.dataset.extension = "game-metadata-status";
+      note.className = "el-small el-muted";
+      note.setAttribute("role", "status");
+      tools.after(note);
+    }
+    const missing = status.partial + status.failed + status.missing;
+    const message = active ? `待处理 ${active} 款，已完善 ${status.ready} 款`
+      : `已完善 ${status.ready} 款${missing ? `，资料待补 ${missing} 款` : ""}`;
+    const hint = !active && missing && status.ai_fallback_available ? "。商店资料缺失时，AI 可根据公开来源补充。" : "";
+    if (note.textContent !== message + hint) note.textContent = message + hint;
+    return;
+  }
+  if (view.state.page !== "detail") return;
+  const game = view.game(view.state.game)?.raw;
+  const metadata = game?.store_metadata;
+  const form = root.querySelector('form[data-form="game-facts"]');
+  if (!metadata || !form) return;
+  const input = form.querySelector<HTMLInputElement>('input[name="tags"]');
+  if (input && !input.dataset.metadataTags) {
+    input.dataset.metadataTags = "true";
+    const tags = game?.facts?.find((fact) => fact.type === "user_tags")?.value
+      ?? game?.facts?.find((fact) => fact.type === "tags")?.value;
+    input.value = typeof tags === "string" ? tags : "";
+    input.required = false;
+    input.placeholder = "补充自己的标签";
+  }
+  const section = document.createElement("section");
+  section.className = "el-section el-stack";
+  section.dataset.extension = "store-metadata";
+  const heading = document.createElement("h3");
+  heading.textContent = "游戏简介与标签";
+  section.append(heading);
+  const add = (label: string, value: string, source: Pick<SourcedGameMetadata<unknown>, "source" | "url">) => {
+    const line = document.createElement("p");
+    line.textContent = label ? `${label} · ${value} ` : `${value} `;
+    if (URL.canParse(source.url) && ["https:", "http:"].includes(new URL(source.url).protocol)) {
+      const link = document.createElement("a");
+      link.className = "el-small";
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = { steam_store: "Steam 商店", steamspy: "SteamSpy", inference: "AI 整理 · 查看来源" }[source.source];
+      line.append(link);
+    }
+    section.append(line);
+  };
+  if (metadata.description) add("", metadata.description.value, metadata.description);
+  if (metadata.genres?.length) add("游戏类型", metadata.genres.join("、"), { source: "steam_store", url: metadata.url });
+  if (metadata.tags?.value.length) add("玩法标签", metadata.tags.value.join("、"), metadata.tags);
+  const previous = root.querySelector('[data-extension="store-metadata"]');
+  if (section.children.length > 1) {
+    if (previous) previous.replaceWith(section);
+    else form.before(section);
+  }
+}
 
 export function enhanceLibraryVisibility(root: HTMLElement, view: ReferenceView, showHidden: boolean, busy: boolean) {
   if (view.state.page === "library") {

@@ -23,6 +23,7 @@ from .models import (
     LibraryAnalysis,
     LibraryEntry,
     PlatformSnapshot,
+    SteamGameMetadata,
     SteamPlaytimeEstimate,
     User,
 )
@@ -146,12 +147,21 @@ def read_library_games(db, user_id: str, *, candidates_only: bool = False) -> li
                 )
             )
         }
+        store_data = {
+            row.app_id: row.data for row in db.scalars(
+                select(SteamGameMetadata).where(SteamGameMetadata.app_id.in_(app_id for app_id in app_ids if app_id))
+            )
+        }
         for (entry, identity, public_title, minutes), app_id in zip(page, app_ids, strict=True):
             fact = facts[entry.id]
             manual_minutes = fact.get("user_playtime_minutes")
             if minutes is None and type(manual_minutes) is int and manual_minutes >= 0:
                 minutes = manual_minutes
-            tags = list(dict.fromkeys(tags_from(fact.get("user_tags")) + tags_from(fact.get("tags"))))
+            metadata = store_data.get(app_id, {})
+            tags = list(dict.fromkeys(
+                tags_from(fact.get("user_tags")) + tags_from(fact.get("tags"))
+                + tags_from((metadata.get("tags") or {}).get("value")) + tags_from(metadata.get("genres"))
+            ))
             estimate = estimates.get(app_id, {})
             games.append(
                 LibraryGame(
@@ -159,7 +169,7 @@ def read_library_games(db, user_id: str, *, candidates_only: bool = False) -> li
                     identity.id,
                     entry.display_name,
                     app_id,
-                    public_title or estimate.get("name"),
+                    public_title or metadata.get("name") or estimate.get("name"),
                     minutes,
                     tags,
                     estimate,

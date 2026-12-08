@@ -19,9 +19,9 @@ TAG_NAMES = {
     "rogue-like": "肉鸽", "turn based": "回合制", "turn-based": "回合制",
     "turn-based combat": "回合制", "turn-based strategy": "回合制",
     "souls-like": "魂类", "soulslike": "魂类",
-    "management": "经营", "management sim": "经营", "management simulation": "经营",
+    "管理": "经营", "management": "经营", "management sim": "经营", "management simulation": "经营",
     "business sim": "经营", "colony sim": "殖民地模拟", "colony simulation": "殖民地模拟",
-    "殖民地经营": "殖民地模拟", "殖民模拟": "殖民地模拟", "city builder": "城市建造",
+    "殖民地经营": "殖民地模拟", "殖民模拟": "殖民地模拟", "城市营造": "城市建造", "city builder": "城市建造",
 }
 KNOWN_TAGS = set(TAG_ALIASES.values()) | set(TAG_NAMES.values()) | {
     "射击", "第一人称射击", "第三人称射击", "恐怖", "推理", "种田", "经营", "竞速",

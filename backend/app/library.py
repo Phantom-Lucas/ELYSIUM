@@ -8,9 +8,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .core import AppError, now
-from .library_analysis import mark_library_changed
+from .library_analysis import mark_library_changed, steam_app_id
 from .conversations import remove_chat
-from .models import ChatSession, GameFact, GameRef, LibraryEntry, PlatformSnapshot, QueueItem, SuggestedQueue, User
+from .models import ChatSession, GameFact, GameRef, LibraryEntry, PlatformSnapshot, QueueItem, SteamGameMetadata, SuggestedQueue, User
 from .schemas import LibraryCreate, LibraryUpdate, ResolveGame
 from .security import Principal, check_revision, db_session, owned_entry, principal
 from .steam import game_reference
@@ -18,9 +18,13 @@ from .steam import game_reference
 router = APIRouter()
 
 
-def entry_payload(db, entry: LibraryEntry) -> dict:
+def entry_payload(db, entry: LibraryEntry, metadata_by_app: dict[int, SteamGameMetadata] | None = None) -> dict:
     reference = db.get(GameRef, entry.game_ref)
     snapshot = db.get(PlatformSnapshot, entry.id)
+    app_id = steam_app_id(reference)
+    metadata = None
+    if app_id:
+        metadata = db.get(SteamGameMetadata, app_id) if metadata_by_app is None else metadata_by_app.get(app_id)
     return {
         "id": entry.id,
         "game_ref": entry.game_ref,
@@ -44,6 +48,11 @@ def entry_payload(db, entry: LibraryEntry) -> dict:
             "source_kind": "platform",
         },
         "personal_info": {"availability": "available" if db.info.get("personal_info_available") else "not_implemented"},
+        "store_metadata": {
+            **metadata.data,
+            "url": f"https://store.steampowered.com/app/{app_id}/?l=schinese",
+            "fetched_at": metadata.fetched_at.isoformat() if metadata.fetched_at else None,
+        } if metadata and metadata.data else None,
         "facts": [
             {
                 "id": fact.id,
@@ -101,7 +110,8 @@ def list_library(
     if ownership != "all":
         filters.append(LibraryEntry.ownership == ownership)
     total = db.scalar(select(func.count()).select_from(LibraryEntry).where(*filters))
-    statement = select(LibraryEntry).outerjoin(PlatformSnapshot, PlatformSnapshot.entry_id == LibraryEntry.id)
+    statement = (select(LibraryEntry, GameRef).join(GameRef, GameRef.id == LibraryEntry.game_ref)
+                 .outerjoin(PlatformSnapshot, PlatformSnapshot.entry_id == LibraryEntry.id))
     statement = statement.outerjoin(
         QueueItem, (QueueItem.game_ref == LibraryEntry.game_ref) & (QueueItem.user_id == actor.user.id)
     )
@@ -119,7 +129,11 @@ def list_library(
             case((suggested, QueueItem.position), else_=2147483647),
             *alphabetical,
         )
-    entries = db.scalars(statement.where(*filters).order_by(*order).offset(cursor).limit(limit)).all()
+    entries = db.execute(statement.where(*filters).order_by(*order).offset(cursor).limit(limit)).all()
+    app_ids = [app_id for _, reference in entries if (app_id := steam_app_id(reference))]
+    metadata_by_app = {
+        row.app_id: row for row in db.scalars(select(SteamGameMetadata).where(SteamGameMetadata.app_id.in_(app_ids)))
+    } if app_ids else {}
     all_count = db.scalar(
         select(func.count())
         .select_from(LibraryEntry)
@@ -131,7 +145,7 @@ def list_library(
         .where(LibraryEntry.user_id == actor.user.id, LibraryEntry.archived.is_(False))
     )
     return {
-        "items": [entry_payload(db, entry) for entry in entries],
+        "items": [entry_payload(db, entry, metadata_by_app) for entry, _ in entries],
         "total": total,
         "next_cursor": str(cursor + limit) if cursor + limit < total else None,
         "stats": {"games": all_count, "playtime_minutes": hours},
