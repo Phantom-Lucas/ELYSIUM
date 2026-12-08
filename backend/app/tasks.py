@@ -5,8 +5,6 @@ import json
 import logging
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
-from typing import Any
-
 from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -25,7 +23,7 @@ from .models import (
     TaskResult,
     User,
 )
-from .personal_claims import claims_from_message
+from .personal_claims import reviewed_claims
 from .personal_records import StoredPersonalInfo
 from .schemas import AgentEvent, AgentResult, PersonalContextResult, PersonalUpdateNotice, Turn
 from .security import utc
@@ -314,24 +312,23 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                 "created_at": now().isoformat(),
             }
             messages.append(current)
+            provider = getattr(app.state.providers, "recommendation" if chat.kind == "recommendation" else "guide")
+            time_budget = getattr(provider, "time_budget_seconds", 30)
             context = ExecutionContext(
                 subject,
                 chat.id,
                 request_id,
-                now() + timedelta(seconds=30),
+                now() + timedelta(seconds=time_budget),
                 signal,
                 OwnedTools(app, subject, request_id),
                 tuple(messages),
                 state,
                 chat.game_ref,
             )
-            provider = getattr(
-                app.state.providers, "recommendation" if chat.kind == "recommendation" else "guide"
-            )
             db.commit()
         runtime.emit(request_id, "status", {"status": "running"})
         final = None
-        async with asyncio.timeout(30):
+        async with asyncio.timeout(time_budget):
             async for raw_event in provider.run(context, turn):
                 event = AgentEvent.model_validate(raw_event)
                 if signal.is_set():
@@ -354,8 +351,10 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
             raise AppError(422, "INVALID_GUIDE_RESULT", "攻略答案须提交至攻略会话")
         if turn.action not in {"recommend", "replace"} and final.kind == "recommendation_batch":
             raise AppError(422, "INVALID_BATCH_ACTION", "本操作不能提交新的推荐批次")
+        observations = final.state_patch.pop("profile_observations", None)
         result_payload = final.model_dump(mode="json", exclude={"personal_updates"})
-        claims = claims_from_message(turn.message, chat.kind) if (
+        result_payload["state_patch"].pop("recommendation_request", None)
+        claims = reviewed_claims(turn.message, chat.kind, observations) if (
             turn.action == "recommend" or (turn.action == "ask" and state.get("use_personal_record"))
         ) else []
         if chat.kind == "guide":

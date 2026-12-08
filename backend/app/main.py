@@ -124,11 +124,17 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
     app.state.game_metadata = GameMetadataService(db, settings)
     app.state.providers = providers or Providers()
     if providers is None:
-        from .integrations.guide import GuideAgent
-        from .integrations.recommendation import RecommendationAgent
+        if settings.agent_engine == "langchain":
+            from .integrations.tool_agent import ToolAgent
 
-        app.state.providers.recommendation = RecommendationAgent(settings)
-        app.state.providers.guide = GuideAgent(settings)
+            app.state.providers.recommendation = ToolAgent(settings, "recommendation")
+            app.state.providers.guide = ToolAgent(settings, "guide")
+        else:
+            from .integrations.guide import GuideAgent
+            from .integrations.recommendation import RecommendationAgent
+
+            app.state.providers.recommendation = RecommendationAgent(settings)
+            app.state.providers.guide = GuideAgent(settings)
     if app.state.providers.personal_info is None:
         app.state.providers.personal_info = StoredPersonalInfo(db)
     app.state.steam = steam or RealSteam(settings)

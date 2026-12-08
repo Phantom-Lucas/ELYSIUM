@@ -1042,6 +1042,12 @@ export interface components {
             /** Steps */
             steps: components["schemas"]["GuideStep"][];
             /**
+             * Answer Type
+             * @default steps
+             * @enum {string}
+             */
+            answer_type: "steps" | "overview";
+            /**
              * Depth
              * @enum {string}
              */

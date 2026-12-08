@@ -1,6 +1,7 @@
 import json
 from uuid import uuid4
 
+import httpx
 from sqlalchemy import select
 
 from app.integrations.guide import DRAFT, UNDERSTAND, VERIFY, GuideAgent
@@ -240,3 +241,64 @@ def test_portal_guide_rejects_spoilers_and_unmatched_evidence(client, app, regis
     assert grounded["status"] == "succeeded", grounded
     assert grounded["result"]["guide"]["steps"][0]["text"] == "先观察能改变速度的表面。"
     assert grounded["result"]["evidence"][0]["url"] == "https://steamcommunity.com/app/620/guides/"
+
+
+def test_terraria_class_overview_explains_each_class_at_default_depth(client, app, register):
+    agent, _, chat = start_guide(app, client, "Terraria", 105600)
+    write(client, "PATCH", "/me/settings", {"ai_context_consent": True}).raise_for_status()
+    classes = [
+        ("近战：用剑等武器作战。", "Melee characters use weapons such as swords."),
+        ("远程：用弓箭等武器远距离攻击。", "Ranged characters attack from afar using weapons such as bows."),
+        ("魔法：消耗魔力施展法术。", "Magic characters use spells that consume mana."),
+        ("召唤：唤出仆从协助战斗。", "Summoners call minions to help them fight."),
+    ]
+
+    async def search(query):
+        agent.search.queries.append(query)
+        if len(agent.search.queries) <= 2:
+            raise httpx.ConnectTimeout("The first lookup did not respond.")
+        return [{
+            "url": "https://terraria.wiki.gg/wiki/Guide:Class_setups",
+            "title": "Terraria class setups",
+            "content": " ".join(quote for _, quote in classes),
+        }]
+
+    async def model(instructions, data, **_):
+        if instructions == UNDERSTAND:
+            return {"answer_type": "overview", "terms": ["Terraria class playstyles", "combat classes"]}
+        assert data["answer_type"] == "overview"
+        assert data["conditions"]["position"] is None
+        if instructions == DRAFT:
+            return {"steps": [
+                {"text": text, "quotes": [{"source": 1, "quote": quote}]}
+                for text, quote in classes
+            ]}
+        assert instructions == VERIFY
+        assert len(data["steps"]) == 4
+        return {"checks": [
+            {
+                "step": item["step"],
+                "supported": True,
+                "scope_ok": True,
+                "depth_ok": True,
+                "version_ok": True,
+                "progress_ok": True,
+                "new_when_needed": True,
+            }
+            for item in data["steps"]
+        ]}
+
+    agent.search.search = search
+    agent.model.json = model
+    _, finished = finish_turn(client, chat, "我听说有几个职业，我需要你给我介绍一下各个职业")
+    assert finished["status"] == "succeeded", finished
+    answer = finished["result"]
+    assert answer["guide"]["answer_type"] == "overview"
+    assert answer["guide"]["depth"] == "hint"
+    assert [row["text"] for row in answer["guide"]["steps"]] == [text for text, _ in classes]
+    assert len(answer["evidence"]) == 4
+    assert agent.search.queries == [
+        "Terraria class playstyles wiki",
+        "Terraria combat classes gameplay how it works examples",
+        "Terraria class playstyles wiki",
+    ]

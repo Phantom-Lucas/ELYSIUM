@@ -9,11 +9,12 @@ from ..core import AppError, Settings
 
 
 class ChatCompletionModel:
-    def __init__(self, settings: Settings, *, guide: bool = False):
+    def __init__(self, settings: Settings, *, guide: bool = False, timeout_seconds: float | None = None):
         self.base_url = settings.recommendation_model_base_url.rstrip("/")
         self.key = settings.recommendation_model_api_key.strip()
         self.name = settings.recommendation_model.strip()
         self.guide = guide
+        self.timeout_seconds = timeout_seconds if timeout_seconds is not None else (6 if guide else 8)
 
     @property
     def available(self) -> bool:
@@ -35,7 +36,7 @@ class ChatCompletionModel:
             # Structured extraction leaves the token budget for the JSON answer.
             payload["thinking"] = {"type": "disabled"}
         try:
-            async with httpx.AsyncClient(timeout=6 if self.guide else 8, trust_env=False) as client:
+            async with httpx.AsyncClient(timeout=self.timeout_seconds, trust_env=False) as client:
                 response = await client.post(
                     f"{self.base_url}/chat/completions",
                     headers={"Authorization": f"Bearer {self.key}"},

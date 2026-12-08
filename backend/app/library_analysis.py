@@ -86,6 +86,7 @@ class LibraryGame:
     minutes: int | None
     tags: list[str]
     estimate: dict
+    store_description: dict | None = None
 
 
 class AnalysisState(TypedDict, total=False):
@@ -163,6 +164,7 @@ def read_library_games(db, user_id: str, *, candidates_only: bool = False) -> li
                 + tags_from((metadata.get("tags") or {}).get("value")) + tags_from(metadata.get("genres"))
             ))
             estimate = estimates.get(app_id, {})
+            description = metadata.get("description") or {}
             games.append(
                 LibraryGame(
                     entry.id,
@@ -173,6 +175,7 @@ def read_library_games(db, user_id: str, *, candidates_only: bool = False) -> li
                     minutes,
                     tags,
                     estimate,
+                    description if description.get("source") == "steam_store" else None,
                 )
             )
 

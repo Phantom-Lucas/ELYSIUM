@@ -1,0 +1,259 @@
+import asyncio
+import json
+from datetime import timedelta
+
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+from langchain_core.messages import AIMessage
+from pydantic import Field
+
+from app.core import Settings, now, uid
+from app.integrations.contracts import ExecutionContext, Subject
+from app.integrations.tool_agent import ToolAgent
+from app.personal_claims import reviewed_claims
+from app.schemas import AgentResult, PersonalContextResult, Turn
+
+from .conftest import write
+from .test_personal_records import context as personal_context
+from .test_personal_records import edit_body, set_policy
+from .test_recommendation import enable_ai, wait_for
+
+QUOTE = "Terraria magic weapons consume mana, while summoning weapons call minions to fight."
+
+
+class ScriptedModel(FakeMessagesListChatModel):
+    tool_catalogs: list[set[str]] = Field(default_factory=list)
+    inputs: list[list] = Field(default_factory=list)
+
+    def bind_tools(self, tools, **kwargs):
+        self.tool_catalogs.append({tool.name for tool in tools})
+        return self
+
+    def _generate(self, messages, *args, **kwargs):
+        self.inputs.append(messages)
+        return super()._generate(messages, *args, **kwargs)
+
+
+def call(name, args, index):
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"call-{index}"}])
+
+
+class Library:
+    def __init__(self):
+        self.refs = [uid(), uid()]
+
+    async def get_game_info(self, game_ref):
+        return {"id": uid(), "display_name": "Terraria", "external_id": "105600", "platform": "steam"}
+
+    async def query_personal_context(self, *_):
+        return PersonalContextResult(availability="empty")
+
+    async def query_library_analysis(self):
+        return {"result": {"preferences": []}}
+
+    async def list_recommendation_candidates(self):
+        return [
+            {
+                "game_ref": ref, "title": title, "public_title": title, "app_id": app_id,
+                "minutes": 20, "tags": [], "entry_id": uid(),
+            }
+            for ref, title, app_id in zip(self.refs, ["Terraria", "Portal 2"], [105600, 620], strict=True)
+        ]
+
+
+class Search:
+    available = True
+
+    def __init__(self, *, misses=0):
+        self.misses = misses
+        self.queries = []
+
+    async def search(self, query):
+        self.queries.append(query)
+        if len(self.queries) <= self.misses:
+            return []
+        return [{
+            "title": "Terraria guide", "url": "https://steamcommunity.com/app/105600/guides/",
+            "content": QUOTE,
+        }]
+
+
+async def run(agent, library, action, message):
+    turn = Turn(client_request_id=uid(), action=action, message=message)
+    context = ExecutionContext(
+        Subject(uid(), uid()), uid(), uid(), now() + timedelta(seconds=30), asyncio.Event(),
+        library, ({"role": "user", "content": message},), {}, library.refs[0],
+    )
+    events = [event async for event in agent.run(context, turn)]
+    return AgentResult.model_validate(events[-1].data), events
+
+
+async def test_guide_agent_can_retry_search_and_only_accept_returned_quotes():
+    agent = ToolAgent(Settings(_env_file=None), "guide")
+    agent.search = Search(misses=4)
+    agent.model = ScriptedModel(responses=[
+        call("search_game_web", {"topic": "magic and summon classes"}, 1),
+        call("search_game_web", {"topic": "weapon damage types mana minions"}, 2),
+        call("search_game_web", {"topic": "magic mana resource"}, 3),
+        call("search_game_web", {"topic": "summoning weapons minion attacks"}, 4),
+        call("search_game_web", {"topic": "magic and minion equipment"}, 5),
+        call("GuideReply", {"answer_type": "overview", "items": [
+            {"text": "魔法武器消耗魔力，召唤武器唤出仆从。", "citations": [{"source": 1, "excerpt": QUOTE}]},
+            {"text": "未查到依据的说法。", "citations": [{"source": 1, "excerpt": "Not the original."}]},
+        ]}, 6),
+    ])
+    result, events = await run(agent, Library(), "ask", "魔法和召唤有什么区别？")
+    assert len(agent.search.queries) == 5
+    assert "player_profile" not in agent.model.tool_catalogs[0]
+    assert agent.model.tool_catalogs[-1] == {"GuideReply"}
+    assert any(event.type == "status" and event.data["stage"] == "finalize" for event in events)
+    assert any(event.type == "status" and event.data["stage"] == "sources" for event in events)
+    assert result.kind == "answer"
+    assert result.guide.answer_type == "overview"
+    assert result.guide.partial
+    assert len(result.guide.steps) == 1
+    assert result.evidence[0].excerpt == ""
+
+
+async def test_recommendations_only_use_evidence_from_the_same_library_game():
+    library = Library()
+    agent = ToolAgent(Settings(_env_file=None), "recommendation")
+    agent.search = Search()
+    citation = [{"source": 1, "excerpt": QUOTE}]
+    agent.model = ScriptedModel(responses=[
+        call("library_index", {}, 1),
+        call("search_game_web", {"topic": "magic weapons", "game": 1}, 2),
+        call("RecommendationReply", {"content": "这两款都可以考虑。", "picks": [
+            {"game": 2, "reason": "错用其他游戏的资料。", "citations": citation},
+            {"game": 1, "reason": "有魔法武器和仆从。", "citations": citation},
+        ]}, 3),
+    ])
+    result, _ = await run(agent, library, "recommend", "我想玩能用魔法的游戏。")
+    assert result.kind == "recommendation_batch"
+    assert [str(candidate.game_ref) for candidate in result.candidates] == library.refs[:1]
+    assert result.candidates[0].evidence[0].excerpt == QUOTE
+    assert result.candidates[0].rank == 1
+
+
+async def test_guide_opt_out_excludes_previous_private_assistant_content():
+    agent = ToolAgent(Settings(_env_file=None), "guide")
+    agent.search = Search()
+    agent.model = ScriptedModel(responses=[call("GuideReply", {"content": "收到。"}, 1)])
+    title = "刚开始玩，有什么一般建议？"
+    library = Library()
+    context = ExecutionContext(
+        Subject(uid(), uid()), uid(), uid(), now() + timedelta(seconds=50), asyncio.Event(),
+        library, (
+            {"role": "user", "content": "请讲一下几个职业"},
+            {"role": "assistant", "content": "这是一条只基于公开资料的上轮说明"},
+            {"role": "assistant", "content": "之前读取了你私有的存档进度 PLAYER_PRIVATE"},
+        ), {"last_guide_reply_without_profile": "这是一条只基于公开资料的上轮说明"}, library.refs[0],
+    )
+    turn = Turn(client_request_id=uid(), action="ask", message=title, use_personal_record=False)
+    assert [event async for event in agent.run(context, turn)]
+    sent = [message.content for message in agent.model.inputs[0]]
+    assert "这是一条只基于公开资料的上轮说明" in sent
+    assert not any("PLAYER_PRIVATE" in content for content in sent)
+    assert "player_profile" not in agent.model.tool_catalogs[0]
+
+
+async def test_replacement_keeps_original_gameplay_request_and_drops_partial_matches():
+    library = Library()
+    agent = ToolAgent(Settings(_env_file=None), "recommendation")
+    quote = "Portal 2 is a puzzle game based on portals and conserving momentum."
+    reply = {"game": 2, "reason": "可以解谜", "citations": [{"source": 1, "excerpt": quote}], "fit": "partial"}
+    agent.model = ScriptedModel(responses=[
+        call("search_game_web", {"topic": "puzzle momentum", "game": 2}, 1),
+        call("RecommendationReply", {"content": "可以换成一款解谜游戏。", "picks": [reply]}, 2),
+    ])
+
+    class PortalSearch:
+        async def search(self, query):
+            return [{"title": "Portal 2", "url": "https://store.steampowered.com/app/620/", "content": quote}]
+
+    class Review:
+        available = True
+
+        async def json(self, prompt, data, **kwargs):
+            assert "探险打怪" in data["request"]
+            assert data["context"]["previous_request_for_replacement"] == "想玩探险打怪的游戏"
+            return {"picks": [reply]}
+
+    agent.search = PortalSearch()
+    agent.grounding = Review()
+    context = ExecutionContext(
+        Subject(uid(), uid()), uid(), uid(), now() + timedelta(seconds=50), asyncio.Event(),
+        library, (), {"recommendation_request": "想玩探险打怪的游戏",
+                      "excluded_game_refs": library.refs[:1]}, None,
+    )
+    turn = Turn(client_request_id=uid(), action="replace", message="那换一批。")
+    events = [event async for event in agent.run(context, turn)]
+    result = AgentResult.model_validate(events[-1].data)
+    assert result.kind == "clarification"
+    assert result.candidates == []
+
+
+def test_semantic_observations_preserve_progress_and_reject_temporary_or_hypothetical_claims():
+    progress = "我现在刚把史莱姆王打完，接下来想攒一套远程装备。"
+    facts = reviewed_claims(progress, "guide", [
+        {"category": "游玩状态", "value": "已击败史莱姆王", "quote": "我现在刚把史莱姆王打完"},
+        {"category": "当前目标", "value": "攒一套远程装备", "quote": "接下来想攒一套远程装备"},
+    ])
+    assert {fact.category for fact in facts if fact.review_only} == {"当前进度", "当前目标"}
+    ambiguous = "今晚想玩种田。我朋友已经打过肉山。如果我打过了再问装备。"
+    assert reviewed_claims(ambiguous, "recommendation", [
+        {"category": "玩法偏好", "value": "喜欢 种田", "quote": "今晚想玩种田"},
+    ]) == []
+    assert reviewed_claims(ambiguous, "guide", [
+        {"category": "当前进度", "value": "已击败肉山", "quote": "已经打过肉山"},
+        {"category": "当前进度", "value": "已击败肉山", "quote": "如果我打过了"},
+        {"category": "当前进度", "value": "已击败肉山", "quote": "我已经打过肉山"},
+    ]) == []
+
+
+def test_semantic_profile_is_only_read_by_next_recommendation_after_review(client, app, register):
+    enable_ai(client)
+    set_policy(client, mode="automatic")
+    agent = ToolAgent(Settings(_env_file=None), "recommendation")
+    agent.search = Search()
+    quote = "我平时一坐下大概就玩四十分钟"
+    agent.model = ScriptedModel(responses=[
+        call("RecommendationReply", {"content": "收到。", "profile_observations": [
+            {"category": "游玩习惯", "value": "通常每次玩40分钟", "quote": quote},
+        ]}, 1),
+        call("RecommendationReply", {"content": "收到。"}, 2),
+        call("RecommendationReply", {"content": "收到。"}, 3),
+    ])
+    app.state.providers.recommendation = agent
+
+    def recommend(message):
+        chat = write(client, "POST", "/chat-sessions", {"kind": "recommendation"}).raise_for_status().json()
+        task = write(client, "POST", f"/chat-sessions/{chat['id']}/turns", {
+            "client_request_id": uid(), "action": "recommend", "message": message,
+        }).raise_for_status().json()
+        return wait_for(
+            lambda: client.get(f"/api/v1/requests/{task['request_id']}"),
+            lambda res: res["status"] not in {"queued", "running"},
+        )["result"]
+
+    captured = recommend(quote + "，太长的局得等周末。")
+    notice = captured["personal_updates"][0]
+    assert notice["status"] == "pending_review"
+    assert "profile_observations" not in captured["state_patch"]
+    assert personal_context(client)["items"] == []
+    proposals = client.get("/api/v1/personal-info/proposals").json()["items"]
+    assert proposals[0]["evidence_refs"][0]["excerpt"] == quote
+    accepted = write(client, "POST", f"/personal-info/proposals/{notice['proposal_id']}/review", {
+        "proposal_revision": 1, "decision": "accept",
+    }).raise_for_status().json()
+    assert accepted["status"] == "applied"
+    recommend("想找个轻松一点的游戏。")
+    context = json.loads(agent.model.inputs[-1][-1].content)["context"]
+    assert context["habitual_minutes_as_preference"] == 40
+    assert context["available_minutes"] is None
+    change = client.get("/api/v1/personal-info/changes").json()["items"][0]
+    write(client, "POST", f"/personal-info/changes/{change['change_id']}/undo",
+          edit_body(revision=personal_context(client)["revision"])).raise_for_status()
+    recommend("还想找个轻松一点的游戏。")
+    context = json.loads(agent.model.inputs[-1][-1].content)["context"]
+    assert context["habitual_minutes_as_preference"] is None
+    assert context["confirmed_global_profile"] == []

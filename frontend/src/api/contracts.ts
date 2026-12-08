@@ -71,6 +71,7 @@ export interface Candidate {
   evidence: EvidenceRef[];
 }
 export interface GuideAnswer {
+  answer_type?: "steps" | "overview";
   steps: Array<{ text: string; source_ids: string[] }>;
   depth: "hint" | "detailed" | "solution";
   spoiler_scope: "current_progress" | "current_game" | "unrestricted";

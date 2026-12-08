@@ -294,7 +294,7 @@ class StoredPersonalInfo:
             db.commit()
             return result
 
-    def store_proposal(self, db, subject, proposal):
+    def store_proposal(self, db, subject, proposal, *, force_review=False):
         payload = proposal.model_dump(mode="json")
         existing = db.get(Proposal, str(proposal.proposal_id))
         if existing:
@@ -319,7 +319,7 @@ class StoredPersonalInfo:
             modes = self.proposal_modes(db, subject, proposal)
             if "manual" in modes:
                 row.status = "manual_required"
-            elif "review" not in modes:
+            elif "review" not in modes and not force_review:
                 self.apply_proposal(db, record, row, proposal)
         return self.outcome(row)
 
@@ -341,6 +341,8 @@ class StoredPersonalInfo:
             mode = policies.get(claim.category, "manual") if master == "per_category" else master
             if mode not in groups:
                 continue
+            if claim.review_only:
+                mode = "review"
             if claim.tag:
                 matches = [item for item in items if item.category in PREFERENCE_CATEGORIES and (
                     claim.tag in preference_tags(item.value, negative_default=item.category == "不喜欢的玩法")
@@ -391,7 +393,7 @@ class StoredPersonalInfo:
                     applicability="本轮玩家原话",
                 ) for quote in dict.fromkeys(quote for _, quote in changes)],
             )
-            outcome = self.store_proposal(db, subject, proposal)
+            outcome = self.store_proposal(db, subject, proposal, force_review=mode == "review")
             record = self.context(db, subject, scope, entry_id)
             notices.append(PersonalUpdateNotice(
                 target=scope, status=outcome.status, proposal_id=outcome.proposal_id,

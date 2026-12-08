@@ -61,12 +61,13 @@ export function renderGuideChat(root: HTMLElement, chat: ViewChat, consent: bool
     const block = messages?.children[index];
     if (!result?.guide || !block) continue;
     const guide = result.guide;
-    const labels = [guideDepthLabels[guide.depth], scopeLabels[guide.spoiler_scope]];
+    const overview = guide.answer_type === "overview";
+    const labels = [overview ? "玩法概览" : guideDepthLabels[guide.depth], scopeLabels[guide.spoiler_scope]];
     if (guide.game_version) labels.push(`版本 ${guide.game_version}`);
     if (guide.mode) labels.push(guide.mode);
     const sources = new Map(result.evidence.map((source) => [source.source_id, source]));
     const numbered = new Map(result.evidence.map((source, index) => [source.source_id, index + 1]));
-    const steps = element("ol", "", "el-stack");
+    const steps = element(overview ? "ul" : "ol", "", "el-stack");
     for (const step of guide.steps) {
       const row = element("li", "");
       row.append(element("p", step.text));
@@ -91,7 +92,7 @@ export function renderGuideChat(root: HTMLElement, chat: ViewChat, consent: bool
       steps,
     );
     if (guide.partial) block.append(element("p", "目前只展示有依据的部分。", "el-note"));
-    if (index === chat.messages.length - 1 && !chat.pending) {
+    if (!overview && index === chat.messages.length - 1 && !chat.pending) {
       const controls = element("div", "", "el-actions");
       if (guide.depth !== "solution") controls.append(action("再具体一点", "deeper"));
       controls.append(action("我试过了，仍然无效", "failed-attempt"));

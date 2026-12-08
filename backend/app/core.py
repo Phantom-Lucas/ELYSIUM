@@ -5,7 +5,7 @@ import hmac
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     recommendation_model_api_key: str = ""
     recommendation_model: str = ""
     tavily_api_key: str = ""
+    agent_engine: Literal["workflow", "langchain"] = "langchain"
     library_analysis_refresh_days: int = 7
     chat_retention_days: int = 30
     log_retention_days: int = 30

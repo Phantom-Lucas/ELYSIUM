@@ -9,7 +9,7 @@ import pytest
 from app.core import Settings, now
 from app.integrations.recommendation import RecommendationAgent, supported_duration
 from app.integrations.recommendation_clients import RecommendationModel, TavilySearch
-from app.models import GameRef, LibraryAnalysis, LibraryEntry, SteamPlaytimeEstimate
+from app.models import GameRef, LibraryAnalysis, LibraryEntry, SteamGameMetadata, SteamPlaytimeEstimate
 
 from .conftest import write
 
@@ -362,6 +362,87 @@ def test_specific_gameplay_requires_evidence_even_when_history_favors_other_game
     unavailable = turn()
     assert "网页搜索暂时没有响应" in unavailable["content"]
     assert client.get("/api/v1/suggested-queue").json() == queue
+
+
+@pytest.mark.parametrize("use_case", ["management", "exploration"])
+def test_familiar_wording_and_steam_descriptions_recall_relevant_owned_games(app, client, register, use_case):
+    management = use_case == "management"
+    requested = "经营并指挥会自动执行任务的角色" if management else "探险打怪"
+    experience = ["经营", "任务分派"] if management else ["探险", "打怪"]
+    store_quote = "招募居民，经营并建设自己的王国。" if management else "探索地下区域，在冒险途中与怪物战斗。"
+    guide_quote = "Buy tools for villagers. They pick up the tools and carry out their jobs independently."
+    expected_quote = guide_quote if management else store_quote
+    app_id = 701160 if management else 105600
+    title = "Kingdom Two Crowns" if management else "Terraria"
+    guide_url = "https://steamcommunity.com/sharedfiles/filedetails/?id=1588497381"
+    known_source = guide_url if management else f"https://store.steampowered.com/app/{app_id}/"
+
+    class Model:
+        available = True
+
+        async def json(self, _instructions, data, **_):
+            if "request" in data:
+                return {
+                    "experience": experience, "required_gameplay": requested,
+                    "search_terms": "villager tools jobs" if management else "explore fight monsters",
+                    "continue_later": True,
+                }
+            return {"facts": [{
+                "game": game["game"], "source": source["source"],
+                "quote": expected_quote, "gameplay_match": True,
+            } for game in data["games"] for source in game["sources"] if expected_quote in source["excerpt"]]}
+
+    class Search:
+        available = True
+
+        async def search(self, query):
+            if not management:
+                # The existing official description is sufficient for this broad request.
+                raise httpx.ConnectTimeout("fixture")
+            if title in query:
+                return [{
+                    "url": guide_url,
+                    "title": f"Steam Community :: Guide :: {title}",
+                    "content": guide_quote,
+                }]
+            return []
+
+    enable_ai(client)
+    agent = RecommendationAgent(app.state.settings)
+    agent.model, agent.search = Model(), Search()
+    app.state.providers.recommendation = agent
+    for index in range(7):
+        write(client, "POST", "/library", {
+            "display_name": f"Unrelated game {index}", "steam_app_id": 9290 + index, "tags": "多人",
+        }).raise_for_status()
+    write(client, "POST", "/library", {"display_name": title, "steam_app_id": app_id}).raise_for_status()
+    with app.state.db.session() as db:
+        db.add(LibraryAnalysis(
+            user_id=register["id"], status="ready", dirty=False, updated_at=now(),
+            result={"total": 8, "preferences": [{"tag": "多人", "weight": 10}], "games": []},
+        ))
+        db.add(SteamGameMetadata(
+            app_id=app_id, status="ready", fetched_at=now(), data={
+                "name": title,
+                "tags": {"value": ["殖民模拟", "基地建设"] if management else ["冒险", "动作"]},
+                "description": {"source": "steam_store", "value": store_quote},
+            },
+        ))
+        db.commit()
+    chat = write(client, "POST", "/chat-sessions", {"kind": "recommendation"}).raise_for_status().json()
+    message = ("我想玩经营类游戏，可以给小人分派任务，让他们自己去做，我主要负责指挥。"
+               if management else "我想玩探险打怪的游戏，最好可以玩的时间长一点，不要求一次性玩完")
+    task = write(client, "POST", f"/chat-sessions/{chat['id']}/turns", {
+        "client_request_id": str(uuid4()), "action": "recommend", "message": message,
+    }).raise_for_status().json()
+    response = wait_for(
+        lambda: client.get(f"/api/v1/requests/{task['request_id']}"),
+        lambda row: row["status"] not in {"queued", "running"},
+    )
+    assert response["status"] == "succeeded", response
+    [candidate] = response["result"]["candidates"]
+    assert candidate["title"] == title
+    assert any(evidence["url"] == known_source for evidence in candidate["evidence"])
 
 
 @pytest.mark.parametrize(

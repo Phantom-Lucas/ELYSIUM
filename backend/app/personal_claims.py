@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from pydantic import BaseModel, Field, ValidationError
+
 from .library_analysis import TAG_ALIASES, tags_from
 
 PREFERENCE = "玩法偏好"
@@ -22,6 +24,8 @@ TAG_NAMES = {
     "管理": "经营", "management": "经营", "management sim": "经营", "management simulation": "经营",
     "business sim": "经营", "colony sim": "殖民地模拟", "colony simulation": "殖民地模拟",
     "殖民地经营": "殖民地模拟", "殖民模拟": "殖民地模拟", "城市营造": "城市建造", "city builder": "城市建造",
+    "探险": "探索", "打怪": "战斗", "combat": "战斗",
+    "分派任务": "任务分派", "任务分配": "任务分派", "assign jobs": "任务分派",
 }
 KNOWN_TAGS = set(TAG_ALIASES.values()) | set(TAG_NAMES.values()) | {
     "射击", "第一人称射击", "第三人称射击", "恐怖", "推理", "种田", "经营", "竞速",
@@ -63,6 +67,76 @@ class PersonalClaim:
     value: str
     quote: str
     tag: str | None = None
+    review_only: bool = False
+
+
+class ProfileObservation(BaseModel):
+    category: str = Field(min_length=1, max_length=64)
+    value: str = Field(min_length=1, max_length=240)
+    quote: str = Field(min_length=4, max_length=320)
+
+
+def reviewed_claims(message: str, kind: str, observations: object) -> list[PersonalClaim]:
+    """Add semantic observations with direct provenance and mandatory review."""
+    literal_claims = claims_from_message(message, kind)
+    if not isinstance(observations, list):
+        return literal_claims
+    allowed = {PREFERENCE, HABIT} if kind == "recommendation" else set(GAME_CATEGORIES)
+    selected = {(claim.category, claim.tag): claim for claim in literal_claims}
+    literal_categories = {claim.category for claim in literal_claims}
+    ambiguous = set()
+    for raw in observations[:8]:
+        try:
+            item = ProfileObservation.model_validate(raw)
+        except ValidationError:
+            continue
+        quote = item.quote.strip()
+        sentence = next((part.strip() for part in re.findall(r"[^。！？!?；;\n]+[。！？!?]?", message)
+                         if quote in part), "")
+        if (
+            not sentence or item.category not in allowed
+            or sentence.rstrip("。！!").endswith(("?", "？", "吗", "么", "如何", "该怎么办"))
+            or re.search(r'["“”「」『』]', sentence)
+            or NON_DURABLE.search(sentence) or RETRACTION.search(sentence)
+            or not re.search(r"我|本人", sentence[:100])
+        ):
+            continue
+        category, value = item.category, item.value.strip()
+        if not value or value in {"未说明", "未知", "不确定", "未提供", "无", "不详", "暂无"}:
+            continue
+        if category == "游玩状态":
+            if status := PLAY_STATUS.get(value):
+                value = status
+            else:
+                progress = next(
+                    (claim for claim in extract_clause(value, "guide")
+                     if claim.category in {"当前进度", "当前章节"}), None,
+                )
+                if not progress:
+                    continue
+                category, value = progress.category, progress.value
+        if category in literal_categories and category != PREFERENCE:
+            continue
+        if category == "游戏版本" and (value not in quote or not re.search(r"\d+\.\d+", value)):
+            continue
+        tag = None
+        if category == HABIT and not habitual_minutes(value):
+            continue
+        if category == PREFERENCE:
+            if not re.search(r"喜欢|不爱|爱玩|偏[好爱]|讨厌|平常|平时|一向|通常|一直|长期|习惯|记住", sentence):
+                continue
+            parsed = preference_tags(value)
+            if len(parsed) != 1:
+                continue
+            tag, liked = next(iter(parsed.items()))
+            value = f"{'喜欢' if liked else '不喜欢'} {tag}"
+        key = (category, tag)
+        if key in selected:
+            if selected[key].review_only and selected[key].value != value:
+                ambiguous.add(key)
+            continue
+        selected[key] = PersonalClaim(category, value, quote, tag, review_only=True)
+    return [claim for key, claim in selected.items() if key not in ambiguous][:8]
 
 
 def canonical_tags(value) -> list[str]:

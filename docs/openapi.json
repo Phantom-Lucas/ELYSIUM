@@ -9250,6 +9250,15 @@
             "minItems": 1,
             "title": "Steps"
           },
+          "answer_type": {
+            "type": "string",
+            "enum": [
+              "steps",
+              "overview"
+            ],
+            "title": "Answer Type",
+            "default": "steps"
+          },
           "depth": {
             "type": "string",
             "enum": [

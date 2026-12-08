@@ -225,6 +225,7 @@ class GuideStep(Input):
 
 class GuideAnswer(Input):
     steps: list[GuideStep] = Field(min_length=1, max_length=6)
+    answer_type: Literal["steps", "overview"] = "steps"
     depth: Literal["hint", "detailed", "solution"]
     spoiler_scope: Literal["current_progress", "current_game", "unrestricted"]
     game_version: str | None

@@ -33,7 +33,8 @@ means a requirement such as "经营并指挥会自动执行任务的角色". Use
 search_terms is a short English game-mechanics search phrase. Use concrete terms a game guide would use,
 including the player's action and the in-game mechanic. In the example above, use "assign colonist jobs work priorities".
 alternate_terms is a distinct short phrase for finding how the same mechanic works, for example
-"work tab colonists perform assigned tasks". Both fields omit personal details, identifiers, time limits,
+"work tab colonists perform assigned tasks" or "recruit villagers tools jobs workers". Both fields omit
+personal details, identifiers, time limits,
 URLs and game names.
 If the user gives both a long-term preference and a different request for today, use today's request.
 resume is true when the player wants to continue something already started.
@@ -52,6 +53,10 @@ A mod or DLC does not establish a base game mechanic.
 When the player wants indirect control, documented work assignments or priorities that characters
 carry out themselves support that request, even if the source does not say "autonomous" or the player
 can optionally take direct control. Quote the described behavior, such as what the unit does after assignment.
+Assigning roles by recruiting and equipping characters who then perform the role also supports
+indirect management, unless the player explicitly needs individual task controls.
+For a general request to explore and fight monsters, a developer's description of exploration and
+combat in an adventure game supports that broad request. Require explicit details for named enemies or mechanics.
 When required_gameplay is present, omit games without support for it.
 Set continuable only when the quote confirms progress can be saved and resumed in a later session.
 session_minutes is the upper duration
@@ -85,6 +90,17 @@ ADDON_SOURCE = re.compile(
     r"|(?:模组|模組)(?:教程|介绍|下載|下载)|(?:这个|這個)模组",
     re.IGNORECASE,
 )
+RELATED_TAGS = {
+    "经营": {"殖民地模拟", "城市建造", "资源管理", "经营模拟"},
+    "任务分派": {"殖民地模拟", "经营", "自动化"},
+    "探索": {"冒险", "开放世界"},
+    "战斗": {"动作", "格斗", "射击", "动作角色扮演"},
+}
+DESCRIPTION_TERMS = {
+    "探索": ("探索", "探险", "explore", "exploration"),
+    "战斗": ("战斗", "打怪", "combat", "fight"),
+    "经营": ("经营", "管理王国", "manage a colony", "manage your"),
+}
 DURATION = re.compile(
     r"(?:\d+(?:\.\d+)?\s*(?:[-–—~至到]|\bto\b)\s*)?(\d+(?:\.\d+)?)\s*"
     r"(hours?|hrs?|h|minutes?|mins?|小时|分钟)(?![a-z])",
@@ -164,11 +180,35 @@ def base_game_source(row: dict) -> bool:
     path = url.path or ""
     if host in {"nexusmods.com", "moddb.com"}:
         return False
-    if host == "steamcommunity.com" and path.startswith(("/sharedfiles/", "/workshop/")):
-        return False
+    if host == "steamcommunity.com":
+        if path.startswith("/workshop/"):
+            return False
+        if path.startswith("/sharedfiles/") and not re.search(r"::\s*(?:guide|指南)\s*::", row["title"], re.I):
+            return False
     if host == "facebook.com" and path.startswith("/fb-answers/"):
         return False
     return not ADDON_SOURCE.search(f"{row['title']} {row['content'][:1000]}")
+
+
+def official_description(game: dict) -> list[dict]:
+    description = game.get("store_description") or {}
+    if description.get("source") != "steam_store" or not description.get("value") or not game.get("app_id"):
+        return []
+    return [{
+        "title": game["public_title"] or f"Steam AppID {game['app_id']}",
+        "content": description["value"],
+        "url": f"https://store.steampowered.com/app/{game['app_id']}/",
+    }]
+
+
+def description_matches(description: list[dict], experience: list[str]) -> set[str]:
+    if not description:
+        return set()
+    text = description[0]["content"].casefold()
+    return {
+        tag for tag in experience
+        if any(term in text for term in DESCRIPTION_TERMS.get(tag, (tag,)) if len(term) >= 2)
+    }
 
 
 def supported_duration(quote: str, minutes: int | None) -> int | None:
@@ -308,7 +348,11 @@ class RecommendationAgent:
             tags = set(canonical_tags(game["tags"] + game["estimate"].get("tags", [])))
             if game["game_ref"] in excluded or tags.intersection(intent.avoid):
                 continue
-            matches = sorted(tags.intersection(intent.experience))
+            description = official_description(game)
+            matches = sorted(tags.intersection(intent.experience) | description_matches(description, intent.experience))
+            related = sum(
+                bool(tags & RELATED_TAGS.get(tag, set())) for tag in intent.experience if tag not in matches
+            )
             profile_matches = sorted(tag for tag in tags if explicit_preferences.get(tag) is True)
             profile_avoids = sorted(
                 tag for tag in tags if explicit_preferences.get(tag) is False and tag not in matches
@@ -327,10 +371,11 @@ class RecommendationAgent:
                     **game, "matches": matches, "profile": profile_matches, "profile_avoids": profile_avoids,
                     "affinity": affinity, "score": score,
                     "catalog_sources": sources_for_game(catalog, game, base_game=True),
+                    "related": related, "official_description": description,
                 }
             )
         pool.sort(key=lambda game: (
-            not game["catalog_sources"], -len(game["matches"]), -game["score"], game["title"].casefold(),
+            -len(game["matches"]), -game["related"], not game["catalog_sources"], -game["score"], game["title"].casefold(),
             game["game_ref"],
         ))
         return {"pool": pool[:6], "habitual_minutes": habit if not intent.minutes else None}
@@ -364,10 +409,10 @@ class RecommendationAgent:
             for index, game in enumerate(pool)
         ))
         sources = [
-            sources_for_game(rows, game, base_game=bool(intent.required_gameplay))
+            sources_for_game(game["official_description"] + rows, game, base_game=bool(intent.required_gameplay))
             for game, (rows, _) in zip(pool, results, strict=True)
         ]
-        search_failed = all(failed for _, failed in results) and not any(sources)
+        search_failed = all(failed for _, failed in results) and not any(game["catalog_sources"] for game in pool)
         if search_failed:
             emit("search_unavailable", "网页搜索暂未响应，本轮只能使用已保存的游戏资料")
         facts = {}
