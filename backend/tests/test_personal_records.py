@@ -8,11 +8,18 @@ from sqlalchemy import func, select
 from app.core import now
 from app.integrations.contracts import Subject
 from app.models import (
-    ImportJob, PersonalRecordChange, PersonalRecordItem, PersonalRecordOperation,
-    PersonalRecordPolicy, PersonalRecordProposal, PersonalRecordSet, SteamLink,
+    ImportJob,
+    PersonalRecordChange,
+    PersonalRecordItem,
+    PersonalRecordOperation,
+    PersonalRecordPolicy,
+    PersonalRecordProposal,
+    PersonalRecordSet,
+    SteamLink,
 )
 from app.personal_records import StoredPersonalInfo
 from app.steam import SteamGame, merge_import
+
 from .conftest import write
 
 
@@ -60,6 +67,29 @@ def set_policy(client, category="*", mode="review", revision=0):
     })
     assert result.status_code == 200, result.text
     return result.json()
+
+
+def test_free_notes_have_separate_scoped_limits_and_validate_their_shape(client, register):
+    entry = game(client)
+    add(client, value="既有备注", category="以前自定义的分类")
+    for scope, limit in [(None, 5), (entry, 3)]:
+        invalid = write(client, "POST", "/personal-info/items",
+                        edit_body(scope, context(client, scope)["revision"], "无标题", "自由条目"))
+        assert invalid.status_code == 422
+        for index in range(limit):
+            result = add(client, scope, {"title": f"条目{index}", "detail": "长期约束"}, "自由条目")
+        full = context(client, scope)
+        over = write(client, "POST", "/personal-info/items", edit_body(
+            scope, full["revision"], {"title": "超额", "detail": "长期约束"}, "自由条目",
+        ))
+        assert over.status_code == 422 and "FREE_NOTE_LIMIT" in over.text
+        item = result["item"]
+        changed = write(client, "PATCH", f"/personal-info/items/{item['item_id']}", edit_body(
+            scope, item["revision"], {"title": "更新后", "detail": "修改旧条目"}, "自由条目",
+        ))
+        assert changed.status_code == 200
+        assert len([item for item in context(client, scope)["items"] if item["category"] == "自由条目"]) == limit
+    assert any(item["value"] == "既有备注" for item in context(client)["items"])
 
 
 def test_manual_records_persist_and_platform_reimport_never_overwrites(client, app, register):

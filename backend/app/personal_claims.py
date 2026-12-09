@@ -6,15 +6,40 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .library_analysis import TAG_ALIASES, tags_from
 
 PREFERENCE = "玩法偏好"
 HABIT = "游玩习惯"
+FREQUENCY = "游玩频率"
 PLAYSTYLE = "玩法倾向"
+FREE_NOTE = "自由条目"
+GLOBAL_CATEGORIES = [PREFERENCE, HABIT, FREQUENCY]
 PREFERENCE_CATEGORIES = [PREFERENCE, "类型偏好", "游戏偏好", "不喜欢的玩法", "长期偏好"]
 GAME_CATEGORIES = ["游玩状态", "当前章节", "当前进度", "当前目标", "游戏版本", "游戏模式", PLAYSTYLE]
+
+
+class FreeNote(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    title: str = Field(min_length=1, max_length=32)
+    detail: str = Field(min_length=1, max_length=240)
+
+
+def free_note(value) -> FreeNote | None:
+    try:
+        return FreeNote.model_validate(value)
+    except ValidationError:
+        return None
+
+
+def free_note_limit(scope: str) -> int:
+    return 3 if scope == "game" else 5
+
+
+def note_key(value: str) -> str:
+    return re.sub(r"[^\w]+", "", value.casefold())
 
 TAG_NAMES = {
     "回合制战斗": "回合制", "回合制策略": "回合制", "即时战略": "即时战略",
@@ -68,11 +93,26 @@ QUOTED_TEXT = re.compile(r'"[^"]*"|“[^”]*”|「[^」]*」|『[^』]*』')
 @dataclass(frozen=True)
 class PersonalClaim:
     category: str
-    value: str
+    value: str | dict[str, str]
     quote: str
     tag: str | None = None
     review_only: bool = False
     remove: bool = False
+    note_match: MatchedNote | None = None
+
+
+class NoteMatch(BaseModel):
+    note: int = Field(ge=1)
+    candidate: int = Field(ge=1)
+    action: Literal["merge", "replace_at_capacity"]
+    detail: str = Field(default="", max_length=240)
+
+
+class MatchedNote(BaseModel):
+    item_id: str
+    revision: int
+    action: Literal["merge", "replace_at_capacity"]
+    detail: str = ""
 
 
 class ProfileObservation(BaseModel):
@@ -80,6 +120,11 @@ class ProfileObservation(BaseModel):
     value: str = Field(default="", max_length=240)
     quote: str = Field(min_length=4, max_length=320)
     intent: Literal["upsert", "remove"] = "upsert"
+    title: str = Field(default="", max_length=32)
+
+
+class ReviewedProfileObservation(ProfileObservation):
+    note_match: MatchedNote | None = None
 
 
 def reviewed_claims(message: str, kind: str, observations: object) -> list[PersonalClaim]:
@@ -87,13 +132,13 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
     literal_claims = claims_from_message(message, kind)
     if not isinstance(observations, list):
         return literal_claims
-    allowed = {PREFERENCE, HABIT} if kind == "recommendation" else set(GAME_CATEGORIES)
+    allowed = {*GLOBAL_CATEGORIES, FREE_NOTE} if kind == "recommendation" else {*GAME_CATEGORIES, FREE_NOTE}
     selected = {(claim.category, claim.tag): claim for claim in literal_claims}
     literal_categories = {claim.category for claim in literal_claims}
     ambiguous = set()
     for raw in observations[:8]:
         try:
-            item = ProfileObservation.model_validate(raw)
+            item = ReviewedProfileObservation.model_validate(raw)
         except ValidationError:
             continue
         quote = item.quote.strip()
@@ -111,20 +156,33 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
                 not REMOVE_REQUEST.search(QUOTED_TEXT.sub("", quote))
                 or (value and value not in quote)
                 or (not value and category not in quote)
+                or (category == FREE_NOTE and not value)
             ):
                 continue
             tags = canonical_tags(value) if category == PREFERENCE else []
             if category == PREFERENCE and len(tags) != 1:
                 continue
-            key = (category, tags[0] if tags else None)
+            key = (category, tags[0] if tags else note_key(value) if category == FREE_NOTE else None)
             if key in selected:
                 ambiguous.add(key)
                 continue
-            selected[key] = PersonalClaim(category, value, quote, key[1], review_only=True, remove=True)
+            selected[key] = PersonalClaim(category, value, quote, tags[0] if tags else None,
+                                          review_only=True, remove=True)
             continue
-        if re.search(r'["“”「」『』]', sentence) or not re.search(r"我|本人", sentence[:100]):
+        if (REMOVE_REQUEST.search(sentence) or re.search(r'["“”「」『』]', sentence)
+                or not re.search(r"我|本人", sentence[:100])):
             continue
         if not value or value in {"未说明", "未知", "不确定", "未提供", "无", "不详", "暂无"}:
+            continue
+        if category == FREE_NOTE:
+            note = free_note({"title": item.title, "detail": value})
+            if not note or not re.search(r"记住|以后|长期|一直|通常|平时|习惯|每[次周天晚局]|从[来不]|只会|只能", quote):
+                continue
+            key = (category, note_key(note.title))
+            claim = PersonalClaim(category, note.model_dump(), quote, review_only=True, note_match=item.note_match)
+            if key in selected and selected[key].value != claim.value:
+                ambiguous.add(key)
+            selected[key] = claim
             continue
         if category == "游玩状态":
             if status := PLAY_STATUS.get(value):

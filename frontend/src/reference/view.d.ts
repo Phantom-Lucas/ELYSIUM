@@ -5,6 +5,7 @@ export interface ViewItem {
   id: string;
   category: string;
   text: string;
+  note?: { title: string; detail: string };
   locked: boolean;
   game?: string;
   revision?: number;

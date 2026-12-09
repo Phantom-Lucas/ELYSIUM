@@ -10,11 +10,11 @@ from app.core import Settings, now, uid
 from app.integrations.contracts import ExecutionContext, Subject
 from app.integrations.tool_agent import ToolAgent
 from app.personal_claims import reviewed_claims
-from app.schemas import AgentResult, PersonalContextResult, Turn
+from app.schemas import AgentResult, PersonalContextResult, PersonalItem, Turn
 
 from .conftest import write
-from .test_personal_records import context as personal_context
 from .test_personal_records import add, edit_body, set_policy
+from .test_personal_records import context as personal_context
 from .test_recommendation import enable_ai, wait_for
 
 QUOTE = "Terraria magic weapons consume mana, while summoning weapons call minions to fight."
@@ -104,6 +104,7 @@ async def test_guide_agent_can_retry_search_and_only_accept_returned_quotes():
     result, events = await run(agent, Library(), "ask", "魔法和召唤有什么区别？")
     assert len(agent.search.queries) == 5
     assert "player_profile" not in agent.model.tool_catalogs[0]
+    assert "player_notes" not in agent.model.tool_catalogs[0]
     assert agent.model.tool_catalogs[-1] == {"GuideReply"}
     assert any(event.type == "status" and event.data["stage"] == "finalize" for event in events)
     assert any(event.type == "status" and event.data["stage"] == "sources" for event in events)
@@ -313,3 +314,130 @@ def test_removal_observation_requires_an_explicit_request_and_target():
         {"intent": "remove", "category": "玩法偏好", "value": "卡牌", "quote": "请删掉「喜欢卡牌」这条记录"},
     ])
     assert len(facts) == 1 and facts[0].remove and facts[0].tag == "卡牌"
+    assert reviewed_claims("请忘掉我喜欢卡牌这条记录", "recommendation", [
+        {"intent": "upsert", "category": "玩法偏好", "value": "喜欢 卡牌", "quote": "我喜欢卡牌"},
+    ]) == []
+
+
+def test_free_note_at_capacity_merges_or_replaces_on_review_and_keeps_unrelated_notes(client, app, register):
+    enable_ai(client)
+    set_policy(client, mode="automatic")
+    initial = add(client, value={"title": "语音条件", "detail": "平时开不了麦"}, category="自由条目")["item"]
+    for title in ["字体", "光效", "触控", "录屏"]:
+        add(client, value={"title": title, "detail": title + "的长期限制"}, category="自由条目")
+    merge_quote = "我平时只能打字沟通，记住我也一直需要队友用文字回复"
+    other_quote = "记住我平时只能用独立声卡"
+    replace_quote = "我已经不再录屏，记住我以后一直只用手柄"
+    question = "这次想玩什么好？"
+    agent = ToolAgent(Settings(_env_file=None), "recommendation")
+    agent.search = Search()
+    agent.model = ScriptedModel(responses=[
+        call("RecommendationReply", {"content": "收到。"}, index) for index in range(1, 5)
+    ])
+
+    class Grounding:
+        available = True
+        resolve_count = 0
+
+        async def json(self, prompt, data, **kwargs):
+            if "latest_user_message" in data:
+                quote = data["latest_user_message"]
+                note = {
+                    merge_quote: ("联机沟通", "队友用文字回复"),
+                    other_quote: ("声卡条件", "只能用独立声卡"),
+                    replace_quote: ("输入设备", "只用手柄"),
+                }.get(quote)
+                if not note:
+                    return {"profile_observations": []}
+                return {"profile_observations": [{
+                    "category": "自由条目", "quote": quote, "title": note[0], "value": note[1],
+                }]}
+            self.resolve_count += 1
+            assert data["at_capacity"]
+            quote = data["new_notes"][0]["quote"]
+            if quote == other_quote:
+                return {"matches": []}
+            target = "语音条件" if quote == merge_quote else "录屏"
+            return {"matches": [{
+                "note": 1, "action": "merge" if quote == merge_quote else "replace_at_capacity",
+                "detail": "不开麦，仅用文字双向沟通" if quote == merge_quote else "",
+                "candidate": next(row["candidate"] for row in data["existing"] if row["title"] == target),
+            }]}
+
+    agent.grounding = Grounding()
+    app.state.providers.recommendation = agent
+    chat = write(client, "POST", "/chat-sessions", {"kind": "recommendation"}).raise_for_status().json()
+
+    def send(message):
+        task = write(client, "POST", f"/chat-sessions/{chat['id']}/turns", {
+            "client_request_id": uid(), "action": "recommend", "message": message,
+        }).raise_for_status().json()
+        return wait_for(
+            lambda: client.get(f"/api/v1/requests/{task['request_id']}"),
+            lambda res: res["status"] not in {"queued", "running"},
+        )["result"]
+
+    assert not send(question).get("personal_updates")
+    assert agent.grounding.resolve_count == 0
+    notice = send(merge_quote)["personal_updates"][0]
+    assert notice["status"] == "pending_review"
+    assert send(other_quote)["personal_updates"][0]["status"] == "conflict"
+    assert agent.grounding.resolve_count == 2
+    proposal = client.get("/api/v1/personal-info/proposals").json()["items"][0]["operations"][0]
+    assert proposal["item_id"] == initial["item_id"]
+    assert proposal["before"] == initial["value"]
+    assert proposal["after"] == {"title": "语音条件", "detail": "不开麦，仅用文字双向沟通"}
+    write(client, "POST", f"/personal-info/proposals/{notice['proposal_id']}/review", {
+        "proposal_revision": 1, "decision": "accept",
+    }).raise_for_status()
+    items = personal_context(client)["items"]
+    assert len(items) == 5 and any(item["value"] == proposal["after"] for item in items)
+    notice = send(replace_quote)["personal_updates"][0]
+    assert notice["status"] == "pending_review"
+    assert personal_context(client)["items"] == items
+    applied = write(client, "POST", f"/personal-info/proposals/{notice['proposal_id']}/review", {
+        "proposal_revision": 1, "decision": "accept",
+    }).raise_for_status().json()
+    updated = personal_context(client)
+    assert len(updated["items"]) == 5
+    assert {item["value"]["title"] for item in updated["items"]} == {"语音条件", "字体", "光效", "触控", "输入设备"}
+    write(client, "POST", f"/personal-info/changes/{applied['change_id']}/undo",
+          edit_body(revision=updated["revision"])).raise_for_status()
+    assert {item["value"]["title"] for item in personal_context(client)["items"]} == {
+        "语音条件", "字体", "光效", "触控", "录屏",
+    }
+
+
+async def test_recommendation_and_authorized_guide_load_only_relevant_free_notes():
+    class NotesLibrary(Library):
+        async def query_personal_context(self, scope, entry_id, categories):
+            if categories != ["自由条目"]:
+                return PersonalContextResult(availability="empty")
+            assert (scope == "game") == bool(entry_id)
+            return PersonalContextResult(availability="available", items=[
+                PersonalItem(
+                    item_id=uid(), scope=scope, library_entry_id=entry_id, category="自由条目",
+                    value={"title": title, "detail": detail}, revision=1, locked=False, updated_at=now(),
+                )
+                for title, detail in [("操作限制", "平时只能用单手"), ("无关标题", "只和队友文字聊天")]
+            ])
+
+    for kind, action, response_tool in [
+        ("recommendation", "recommend", "RecommendationReply"), ("guide", "ask", "GuideReply"),
+    ]:
+        library = NotesLibrary()
+        agent = ToolAgent(Settings(_env_file=None), kind)
+        agent.search = Search()
+        agent.model = ScriptedModel(responses=[
+            call("player_notes", {"terms": ["单手", "无匹配词"]}, 1),
+            call(response_tool, {"content": "收到。"}, 2),
+        ])
+        context = ExecutionContext(
+            Subject(uid(), uid()), uid(), uid(), now() + timedelta(seconds=45), asyncio.Event(),
+            library, (), {}, library.refs[0],
+        )
+        turn = Turn(client_request_id=uid(), action=action, message="单手操作有什么建议？", use_personal_record=True)
+        assert [event async for event in agent.run(context, turn)]
+        assert not any("只能用单手" in str(message.content) for message in agent.model.inputs[0])
+        payload = json.loads(next(message.content for message in agent.model.inputs[1] if message.type == "tool"))
+        assert payload["items"] == [{"title": "操作限制", "detail": "平时只能用单手"}]

@@ -4,18 +4,54 @@ from __future__ import annotations
 
 import json
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from .core import AppError, digest, now, uid
 from .models import (
-    PersonalRecordChange as Change, PersonalRecordItem as Item, PersonalRecordOperation as Operation,
-    PersonalRecordPolicy as Policy, PersonalRecordProposal as Proposal, PersonalRecordSet as RecordSet, User,
+    PersonalRecordChange as Change,
 )
-from .personal_claims import PREFERENCE, PREFERENCE_CATEGORIES, preference_tags
+from .models import (
+    PersonalRecordItem as Item,
+)
+from .models import (
+    PersonalRecordOperation as Operation,
+)
+from .models import (
+    PersonalRecordPolicy as Policy,
+)
+from .models import (
+    PersonalRecordProposal as Proposal,
+)
+from .models import (
+    PersonalRecordSet as RecordSet,
+)
+from .models import (
+    User,
+)
+from .personal_claims import (
+    FREE_NOTE,
+    PREFERENCE,
+    PREFERENCE_CATEGORIES,
+    free_note,
+    free_note_limit,
+    note_key,
+    preference_tags,
+)
 from .schemas import (
-    ChangeOperation, ChangePage, ChangeProposal, EvidenceRef, PersonalChange, PersonalContextResult,
-    PersonalEditResult, PersonalItem, PersonalPolicies, PersonalPolicy, PersonalProposal,
-    PersonalUpdateNotice, ProposalOutcome, ProposalPage,
+    ChangeOperation,
+    ChangePage,
+    ChangeProposal,
+    EvidenceRef,
+    PersonalChange,
+    PersonalContextResult,
+    PersonalEditResult,
+    PersonalItem,
+    PersonalPolicies,
+    PersonalPolicy,
+    PersonalProposal,
+    PersonalUpdateNotice,
+    ProposalOutcome,
+    ProposalPage,
 )
 from .security import check_revision, owned_entry, utc
 
@@ -34,6 +70,19 @@ def validate_value(category, value):
         raise AppError(422, "EMPTY_RECORD", "请输入个人记录内容")
     if len(encoded(value)) > 8000:
         raise AppError(422, "RECORD_TOO_LARGE", "每条个人记录最多 8000 字符")
+    if category.strip() == FREE_NOTE and not free_note(value):
+        raise AppError(422, "INVALID_FREE_NOTE", "自由条目需要 1～32 字的标题和 1～240 字的内容")
+
+
+def check_free_capacity(db, record, delta):
+    if delta <= 0:
+        return
+    count = db.scalar(select(func.count()).select_from(Item).where(
+        Item.record_set_id == record.id, Item.category == FREE_NOTE,
+    ))
+    limit = free_note_limit("game" if record.library_entry_id else "global")
+    if count + delta > limit:
+        raise AppError(422, "FREE_NOTE_LIMIT", f"本画像最多保留 {limit} 条自由条目，请合并或移除一条后再添加")
 
 
 def snapshot(item):
@@ -58,6 +107,8 @@ def change_label(action, category, before, after):
         if item is None:
             return "无记录"
         value = item["value"]
+        if item["category"] == FREE_NOTE and (note := free_note(value)):
+            return f"{note.title}：{note.detail}"[:160]
         return (value if isinstance(value, str) else encoded(value)).replace("\n", " ")[:160]
     return f"{action}个人记录：{category}（{brief(before)} → {brief(after)}）"
 
@@ -153,6 +204,7 @@ class StoredPersonalInfo:
                 validate_value(body.get("category"), body.get("value"))
                 record = self.context(db, subject, body["scope"], body.get("library_entry_id"), create=True)
                 check_revision(record.revision, body["expected_revision"])
+                check_free_capacity(db, record, int(body["category"].strip() == FREE_NOTE))
                 if len(list(db.scalars(select(Item.id).where(Item.record_set_id == record.id).limit(500)))) >= 500:
                     raise AppError(422, "RECORD_LIMIT", "每个游戏或整体画像最多保留 500 条个人记录")
                 item = Item(id=uid(), record_set_id=record.id, category=body["category"].strip(), value=body["value"],
@@ -170,6 +222,7 @@ class StoredPersonalInfo:
                 if op == "replace":
                     category = body.get("category") or item.category
                     validate_value(category, body.get("value"))
+                    check_free_capacity(db, record, int(category.strip() == FREE_NOTE) - int(item.category == FREE_NOTE))
                     item.category, item.value = category.strip(), body["value"]
                 elif op == "lock":
                     item.locked = body["locked"]
@@ -233,6 +286,8 @@ class StoredPersonalInfo:
             modes.append(policies.get(category, "manual") if master == "per_category" else master)
             if operation.category and operation.category != category:
                 modes.append(policies.get(operation.category, "manual") if master == "per_category" else master)
+            if FREE_NOTE in {category, operation.category}:
+                modes.append("review")
         return modes
 
     def proposal_checks(self, db, record, proposal):
@@ -240,6 +295,7 @@ class StoredPersonalInfo:
             return [{"code": "REVISION_CONFLICT", "revision": record.revision}]
         touched = set()
         conflicts = []
+        free_delta = 0
         count = len(list(db.scalars(select(Item.id).where(Item.record_set_id == record.id))))
         if count + sum(op.op == "add" for op in proposal.operations) - sum(op.op == "remove" for op in proposal.operations) > 500:
             raise AppError(422, "RECORD_LIMIT", "每个游戏或整体画像最多保留 500 条个人记录")
@@ -251,6 +307,7 @@ class StoredPersonalInfo:
             item = db.get(Item, str(operation.item_id)) if operation.item_id else None
             if operation.op == "add":
                 validate_value(operation.category, operation.after)
+                free_delta += operation.category.strip() == FREE_NOTE
                 if item:
                     conflicts.append({"code": "ITEM_ALREADY_EXISTS"})
             elif item is None or item.record_set_id != record.id:
@@ -260,7 +317,13 @@ class StoredPersonalInfo:
             elif item.value != operation.before:
                 conflicts.append({"code": "VALUE_CONFLICT", "item_id": item.id})
             elif operation.op == "replace":
-                validate_value(operation.category or item.category, operation.after)
+                category = operation.category or item.category
+                validate_value(category, operation.after)
+                free_delta += int(category.strip() == FREE_NOTE) - int(item.category == FREE_NOTE)
+            elif operation.op == "remove":
+                free_delta -= item.category == FREE_NOTE
+        if not conflicts:
+            check_free_capacity(db, record, free_delta)
         return conflicts
 
     def apply_proposal(self, db, record, row, proposal):
@@ -340,14 +403,41 @@ class StoredPersonalInfo:
         ))) if record and categories else []
         groups = {"automatic": [], "review": []}
         blocked = set()
-        for claim in claims:
-            if claim.tag:
+        free_items = [item for item in items if item.category == FREE_NOTE]
+        free_count = len(free_items)
+        limit = free_note_limit(scope)
+        touched_notes = set()
+        for claim in sorted(claims, key=lambda claim: not claim.remove):
+            value = claim.value
+            if claim.category == FREE_NOTE:
+                note = free_note(value)
+                if not claim.remove and not note:
+                    continue
+                key = note_key(value if claim.remove else note.title)
+                matches = [
+                    item for item in free_items if (existing := free_note(item.value)) and note_key(existing.title) == key
+                ]
+                if not claim.remove and (match := claim.note_match):
+                    related = next((item for item in free_items if item.id == match.item_id
+                                    and item.revision == match.revision and not item.locked), None)
+                    if (related and (previous := free_note(related.value)) and match.action == "merge"
+                            and match.detail and (not matches or matches == [related])):
+                        matches = [related]
+                        value = {"title": previous.title, "detail": match.detail}
+                    elif related and not matches and match.action == "replace_at_capacity" and free_count >= limit:
+                        matches = [related]
+                if not claim.remove and not matches and any(
+                    (existing := free_note(item.value)) and note_key(existing.detail) == note_key(note.detail)
+                    for item in free_items
+                ):
+                    continue
+            elif claim.tag:
                 matches = [item for item in items if item.category in PREFERENCE_CATEGORIES and (
                     claim.tag in preference_tags(item.value, negative_default=item.category == "不喜欢的玩法")
                 )]
             else:
                 matches = [item for item in items if item.category == claim.category]
-            if claim.remove and not claim.tag and claim.value:
+            if claim.remove and claim.category != FREE_NOTE and not claim.tag and claim.value:
                 matches = [item for item in matches if isinstance(item.value, str) and claim.value in item.value]
             item = matches[0] if len(matches) == 1 else None
             category = item.category if item and claim.remove else claim.category
@@ -357,9 +447,9 @@ class StoredPersonalInfo:
             if claim.review_only or claim.remove:
                 mode = "review"
             if item and not claim.remove and (
-                matches[0].value == claim.value or claim.tag and preference_tags(
+                item.value == value or claim.tag and preference_tags(
                     matches[0].value, negative_default=matches[0].category == "不喜欢的玩法"
-                ).get(claim.tag) == claim.value.startswith("喜欢 ")
+                ).get(claim.tag) == value.startswith("喜欢 ")
             ):
                 continue
             if matches and (not item or item.locked or utc(item.updated_at) > message_time or (
@@ -369,10 +459,17 @@ class StoredPersonalInfo:
             )):
                 blocked.add(claim.category)
                 continue
+            if category == FREE_NOTE:
+                if item and item.id in touched_notes or not item and free_count >= limit:
+                    blocked.add(category)
+                    continue
+                if item:
+                    touched_notes.add(item.id)
+                free_count += int(item is None)
             operation = ChangeOperation(
                 operation_id=uid(), op="remove" if claim.remove else "replace" if item else "add", category=category,
                 item_id=item.id if item else None, temporary_id=None if item else uid(),
-                before=item.value if item else None, after=None if claim.remove else claim.value,
+                before=item.value if item else None, after=None if claim.remove else value,
             )
             groups[mode].append((operation, claim.quote))
         notices = []
@@ -517,6 +614,9 @@ class StoredPersonalInfo:
             for after in change.after:
                 if snapshot(db.get(Item, after["id"])) != after["item"]:
                     raise AppError(409, "UNDO_CONFLICT", "该条目已有后续变化，不能覆盖；请手动核对并修改")
+            check_free_capacity(db, record, sum(
+                entry["item"] is not None and entry["item"]["category"] == FREE_NOTE for entry in change.before
+            ) - sum(entry["item"] is not None and entry["item"]["category"] == FREE_NOTE for entry in change.after))
             record.revision += 1
             for before in change.before:
                 item = db.get(Item, before["id"])

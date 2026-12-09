@@ -6,7 +6,21 @@ type Schema = components["schemas"];
 type Context = Schema["PersonalContextResult"];
 type Proposal = Schema["PersonalProposal"];
 type Policy = Schema["PersonalPolicy"];
-const conversationCategories = ["玩法偏好", "游玩习惯", "游玩状态", "当前章节", "当前进度", "当前目标", "玩法倾向"];
+export const overallProfileFields = ["玩法偏好", "游玩习惯", "游玩频率"];
+export const gameProfileFields = ["游玩状态", "当前章节", "当前进度", "当前目标", "游戏版本", "游戏模式", "玩法倾向"];
+export const freeProfileCategory = "自由条目";
+const conversationCategories = [...overallProfileFields, ...gameProfileFields, freeProfileCategory];
+
+export interface FreeProfileNote {
+  title: string;
+  detail: string;
+}
+
+export function readFreeProfileNote(value: unknown): FreeProfileNote | undefined {
+  if (value && typeof value === "object" && "title" in value && "detail" in value
+      && typeof value.title === "string" && typeof value.detail === "string")
+    return { title: value.title, detail: value.detail };
+}
 
 // The original sample labels are not persistent identifiers. Use valid, fixed
 // UUIDs only while showing the unavailable module's fixtures; live data uses
@@ -21,6 +35,8 @@ function portId(id: string) {
 export function personalValueText(value: unknown): string {
   if (value == null) return "";
   if (typeof value === "string") return value;
+  const note = readFreeProfileNote(value);
+  if (note) return `${note.title}：${note.detail}`;
   if (typeof value === "object" && "text" in value)
     return String(value.text ?? "");
   return JSON.stringify(value);
@@ -64,6 +80,7 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
       id: value.item_id,
       category: value.category,
       text: personalValueText(value.value),
+      note: value.category === freeProfileCategory ? readFreeProfileNote(value.value) : undefined,
       locked: value.locked,
       revision: value.revision,
       updatedAt: value.updated_at,
@@ -132,7 +149,7 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
     await Promise.all([loadContext("profile"), loadProposals(), loadPolicies(), loadHistory(),
       ...(key !== "profile" && view.game(key)?.raw ? [loadContext(key)] : [])]);
   }
-  async function saveItem(key: string, id: string, category: string, value: string) {
+  async function saveItem(key: string, id: string, category: string, value: string | FreeProfileNote) {
     const version = epoch;
     const body = {
       operation_id: crypto.randomUUID(),
@@ -185,6 +202,8 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
         operations: operations.map((operation) => {
           if (operation.op === "remove") return operation;
           const value = String(values.get(operations.length === 1 ? "text" : operation.operation_id) || "").trim();
+          const note = operation.category === freeProfileCategory ? readFreeProfileNote(operation.after) : undefined;
+          if (note) return { ...operation, after: { ...note, detail: value } };
           if (value === personalValueText(operation.after)) return operation;
           return { ...operation, after: operation.after && typeof operation.after === "object"
             ? { ...operation.after, text: value } : value };

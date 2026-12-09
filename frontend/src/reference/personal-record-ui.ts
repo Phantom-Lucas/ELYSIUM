@@ -1,5 +1,7 @@
 import type { ReferenceView, ViewChat } from "./view.js";
-import { personalValueText } from "./personal-info";
+import {
+  freeProfileCategory, gameProfileFields, overallProfileFields, personalValueText, readFreeProfileNote,
+} from "./personal-info";
 
 function personalAction(label: string, action: string) {
   const button = document.createElement("button");
@@ -34,7 +36,9 @@ export function renderConversationPersonalInfo(root: HTMLElement, chat: ViewChat
         line.textContent = `已自动更新「${categories}」。`;
         line.append(personalAction("查看修改记录", "personal-history"));
       } else if (update.status === "conflict") {
-        line.textContent = `「${categories}」存在锁定或记录冲突，请在画像中核对。`;
+        line.textContent = update.categories.includes(freeProfileCategory)
+          ? "自由条目可能已满，或已有条目无法修改。请在画像中核对。"
+          : `「${categories}」存在锁定或记录冲突，请在画像中核对。`;
       } else {
         line.textContent = "画像更新暂未完成。";
       }
@@ -54,8 +58,22 @@ export function enhancePersonalRecords(root: HTMLElement, view: ReferenceView, a
     if (description && view.state.mode === "审核后更新")
       description.textContent = "对话中的明确偏好和进度可生成修改建议，由你核对后保存。";
   }
+  for (const proposal of view.proposals) {
+    const steps = proposal.raw?.operations;
+    if (steps?.length !== 1 || steps[0].op !== "remove") continue;
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-action="edit-proposal"]'))
+      if (button.dataset.id === proposal.id) button.remove();
+  }
   const editor = root.querySelector<HTMLFormElement>('form[data-form="proposal"]');
   const operations = view.proposals.find((proposal) => proposal.id === editor?.dataset.id)?.raw?.operations;
+  if (editor && operations?.length === 1 && operations[0].category === freeProfileCategory) {
+    const note = readFreeProfileNote(operations[0].after);
+    const input = editor.querySelector<HTMLTextAreaElement>('textarea[name="text"]');
+    if (note && input) {
+      input.value = note.detail;
+      input.maxLength = 240;
+    }
+  }
   if (editor && operations && operations.length > 1) {
     editor.querySelector('textarea[name="text"]')?.closest("label")?.remove();
     const fields = document.createDocumentFragment();
@@ -68,8 +86,10 @@ export function enhancePersonalRecords(root: HTMLElement, view: ReferenceView, a
         const input = document.createElement("textarea");
         input.name = operation.operation_id;
         input.required = true;
-        input.maxLength = 8000;
-        input.value = personalValueText(operation.after);
+        const note = operation.category === freeProfileCategory ? readFreeProfileNote(operation.after) : undefined;
+        input.maxLength = note ? 240 : 8000;
+        input.value = note?.detail ?? personalValueText(operation.after);
+        if (note) label.textContent += ` · ${note.title}`;
         label.append(input);
       }
       fields.append(label);
@@ -98,20 +118,50 @@ export function enhancePersonalRecords(root: HTMLElement, view: ReferenceView, a
     }
   }
   for (const form of root.querySelectorAll<HTMLFormElement>('form[data-form="item"]')) {
-    const category = form.elements.namedItem("category") as HTMLInputElement;
+    const original = form.querySelector<HTMLInputElement>('input[name="category"]');
+    if (!original) continue;
     const text = form.elements.namedItem("text") as HTMLTextAreaElement;
-    category.maxLength = 64;
-    text.maxLength = 8000;
-    if (form.dataset.id === "new" && view.state.edit?.category) category.value = view.state.edit.category;
-    if (!form.querySelector('[data-extension="record-help"]')) {
-      const note = document.createElement("p");
-      note.dataset.extension = "record-help";
-      note.className = "el-note";
-      note.textContent = form.dataset.target === "profile"
-        ? "推荐会参考「玩法偏好」，例如「喜欢解谜」或「不喜欢回合制」，以及「游玩习惯」，例如「通常每次玩 30 分钟」。"
-        : "状态可填：未开始、游玩中、已通关、已搁置／弃坑。章节、进度和目标可按自己的游戏经历记录，Steam 同步会保留这些信息。";
-      form.prepend(note);
+    const global = form.dataset.target === "profile";
+    const items = global ? view.prefs : view.records[form.dataset.target!] || [];
+    const current = items.find((item) => item.id === form.dataset.id);
+    const selected = view.state.edit?.category || original.value;
+    const category = document.createElement("select");
+    category.name = original.name;
+    const fields = [...(global ? overallProfileFields : gameProfileFields), freeProfileCategory];
+    if (current && !fields.includes(current.category)) fields.push(current.category);
+    for (const field of fields)
+      category.add(new Option(field, field));
+    category.value = fields.includes(selected) ? selected : fields[0];
+    original.replaceWith(category);
+
+    const titleLabel = document.createElement("label");
+    const title = document.createElement("input");
+    titleLabel.textContent = "条目标题";
+    title.name = "noteTitle";
+    title.maxLength = 32;
+    title.value = current?.note?.title || "";
+    titleLabel.append(title);
+    text.closest("label")?.before(titleLabel);
+    if (current?.note) text.value = current.note.detail;
+
+    const help = document.createElement("p");
+    help.className = "el-note";
+    help.setAttribute("aria-live", "polite");
+    form.prepend(help);
+    function updateFields() {
+      const isFree = category.value === freeProfileCategory;
+      titleLabel.hidden = title.disabled = !isFree;
+      title.required = isFree;
+      text.maxLength = isFree ? 240 : 8000;
+      const used = items.filter((item) => item.category === freeProfileCategory).length;
+      help.textContent = isFree
+        ? `已使用 ${used}/${global ? 5 : 3} 条。用一两句话记录预设字段未涵盖的长期偏好或约束。`
+        : global
+          ? "例如「喜欢解谜」「通常每次玩 30 分钟」或「每周玩两次」。"
+          : "状态可填「游玩中」等。也可以维护这款游戏的章节、进度、目标、版本、模式和玩法倾向。";
     }
+    category.addEventListener("change", updateFields);
+    updateFields();
   }
   const items = view.state.page === "detail" ? view.records[view.state.game] || [] : view.prefs;
   for (const item of items) {

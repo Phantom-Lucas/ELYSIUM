@@ -80,3 +80,19 @@ it("版本冲突时保留个人记录表单和中文输入，重试成功前不�
   await screen.findByText("个人记录已保存。");
   expect(items).toHaveLength(1);
 });
+
+it("自由条目使用独立标题和内容保存，并在游戏详情中显示", async () => {
+  await detail();
+  fireEvent.click(screen.getByRole("button", { name: "+ 添加记录" }));
+  const category = await screen.findByLabelText("类别");
+  expect(screen.getByRole("option", { name: "游戏版本" })).toBeInTheDocument();
+  fireEvent.change(category, { target: { value: "自由条目" } });
+  expect(screen.getByText(/已使用 0\/3 条/)).toBeInTheDocument();
+  fireEvent.input(screen.getByLabelText("条目标题"), { target: { value: "合作条件" } });
+  fireEvent.input(screen.getByLabelText("内容"), { target: { value: "平时只用文字交流" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
+  expect(await screen.findByText("合作条件：平时只用文字交流")).toBeInTheDocument();
+  expect(items[0]).toMatchObject({
+    category: "自由条目", value: { title: "合作条件", detail: "平时只用文字交流" },
+  });
+});

@@ -17,7 +17,7 @@ import { errorText } from "../utils";
 import { createReferenceView } from "./view.js";
 import type { ViewChat, ViewGame } from "./view.js";
 import fixtures from "./games.json";
-import { personalInfoClient } from "./personal-info";
+import { freeProfileCategory, personalInfoClient } from "./personal-info";
 import { enhanceLibraryUI, enhanceLibraryVisibility, readGameImage, renderGameMetadata } from "./library-ui";
 import { createPrivacyUI } from "./privacy-ui";
 import { enhancePersonalRecords, renderConversationPersonalInfo } from "./personal-record-ui";
@@ -303,7 +303,10 @@ export function mountReferenceApp(root: HTMLElement) {
       const form = [...root.querySelectorAll<HTMLFormElement>("form[data-form]")].find((value) => value.dataset.form === draft.type && value.dataset.id === draft.id);
       if (form) for (const field of draft.fields) {
         const input = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("[name]")].find((value) => value.name === field.name);
-        if (input && input.value !== field.value) input.value = field.value;
+        if (input && input.value !== field.value) {
+          input.value = field.value;
+          if (input.name === "category") input.dispatchEvent(new Event("change"));
+        }
       }
     }
   }
@@ -1248,8 +1251,11 @@ export function mountReferenceApp(root: HTMLElement) {
         target: button.dataset.target!,
       };
     if (action === "record-category") {
-      await personal.loadContext(button.dataset.target!);
-      view.state.edit = { id: "new", target: button.dataset.target!, category: button.dataset.category! };
+      const target = button.dataset.target!;
+      const category = button.dataset.category!;
+      await personal.loadContext(target);
+      const current = (view.records[target] || []).filter((entry) => entry.category === category);
+      view.state.edit = { id: current.length === 1 ? current[0].id : "new", target, category };
     }
     if (action === "edit-proposal")
       view.state.edit = { id: id!, target: "proposal" };
@@ -1445,7 +1451,12 @@ export function mountReferenceApp(root: HTMLElement) {
       return;
     }
     if (type === "item") {
-      const saved = await personal.saveItem(form.dataset.target!, form.dataset.id!, String(data.get("category") || "").trim(), String(data.get("text") || "").trim());
+      const category = String(data.get("category") || "").trim();
+      const detail = String(data.get("text") || "").trim();
+      const value = category === freeProfileCategory
+        ? { title: String(data.get("noteTitle") || "").trim(), detail }
+        : detail;
+      const saved = await personal.saveItem(form.dataset.target!, form.dataset.id!, category, value);
       if (!saved) return;
       view.state.edit = null;
       notify("个人记录已保存。");
