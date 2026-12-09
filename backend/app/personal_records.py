@@ -327,44 +327,52 @@ class StoredPersonalInfo:
         """Called with the account locked and inside the task's result transaction."""
         policies = {row.category: row.mode for row in db.scalars(select(Policy).where(Policy.user_id == subject.user_id))}
         master = policies.get("*", "manual")
-        if master == "manual":
+        if master == "manual" or not claims:
             return []
+        categories = {
+            category for claim in claims
+            for category in (PREFERENCE_CATEGORIES if claim.tag else [claim.category])
+        }
         scope = "game" if entry_id else "global"
         record = self.context(db, subject, scope, entry_id)
-        items = list(db.scalars(select(Item).where(Item.record_set_id == record.id))) if record else []
-        pending = list(db.scalars(select(Proposal).where(
-            Proposal.record_set_id == record.id, Proposal.status == "pending_review",
-        ))) if record else []
+        items = list(db.scalars(select(Item).where(
+            Item.record_set_id == record.id, Item.category.in_(categories),
+        ))) if record and categories else []
         groups = {"automatic": [], "review": []}
         blocked = set()
         for claim in claims:
-            mode = policies.get(claim.category, "manual") if master == "per_category" else master
-            if mode not in groups:
-                continue
-            if claim.review_only:
-                mode = "review"
             if claim.tag:
                 matches = [item for item in items if item.category in PREFERENCE_CATEGORIES and (
                     claim.tag in preference_tags(item.value, negative_default=item.category == "不喜欢的玩法")
                 )]
             else:
                 matches = [item for item in items if item.category == claim.category]
-            if len(matches) == 1 and (
+            if claim.remove and not claim.tag and claim.value:
+                matches = [item for item in matches if isinstance(item.value, str) and claim.value in item.value]
+            item = matches[0] if len(matches) == 1 else None
+            category = item.category if item and claim.remove else claim.category
+            mode = policies.get(category, "manual") if master == "per_category" else master
+            if mode not in groups or (claim.remove and not matches):
+                continue
+            if claim.review_only or claim.remove:
+                mode = "review"
+            if item and not claim.remove and (
                 matches[0].value == claim.value or claim.tag and preference_tags(
                     matches[0].value, negative_default=matches[0].category == "不喜欢的玩法"
                 ).get(claim.tag) == claim.value.startswith("喜欢 ")
             ):
                 continue
-            item = matches[0] if len(matches) == 1 else None
             if matches and (not item or item.locked or utc(item.updated_at) > message_time or (
-                claim.tag and (item.category != PREFERENCE or len(preference_tags(item.value)) != 1)
+                claim.tag and (not claim.remove and item.category != PREFERENCE or len(preference_tags(
+                    item.value, negative_default=item.category == "不喜欢的玩法",
+                )) != 1)
             )):
                 blocked.add(claim.category)
                 continue
             operation = ChangeOperation(
-                operation_id=uid(), op="replace" if item else "add", category=claim.category,
+                operation_id=uid(), op="remove" if claim.remove else "replace" if item else "add", category=category,
                 item_id=item.id if item else None, temporary_id=None if item else uid(),
-                before=item.value if item else None, after=claim.value,
+                before=item.value if item else None, after=None if claim.remove else claim.value,
             )
             groups[mode].append((operation, claim.quote))
         notices = []
@@ -375,13 +383,16 @@ class StoredPersonalInfo:
                 continue
             base_revision = record.revision if record else 0
             if mode == "review":
+                pending = list(db.scalars(select(Proposal).where(
+                    Proposal.record_set_id == record.id, Proposal.status == "pending_review",
+                ))) if record else []
                 existing = {
-                    (op["category"], op.get("item_id"), op["after"])
+                    (op["op"], op["category"], op.get("item_id"), encoded(op["after"]))
                     for row in pending if row.payload["base_revision"] == base_revision
-                    for op in row.payload["operations"] if isinstance(op["after"], str)
+                    for op in row.payload["operations"]
                 }
                 changes = [(op, quote) for op, quote in changes if (
-                    op.category, str(op.item_id) if op.item_id else None, op.after
+                    op.op, op.category, str(op.item_id) if op.item_id else None, encoded(op.after)
                 ) not in existing]
             if not changes:
                 continue

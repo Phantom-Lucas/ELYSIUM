@@ -14,7 +14,7 @@ from app.schemas import AgentResult, PersonalContextResult, Turn
 
 from .conftest import write
 from .test_personal_records import context as personal_context
-from .test_personal_records import edit_body, set_policy
+from .test_personal_records import add, edit_body, set_policy
 from .test_recommendation import enable_ai, wait_for
 
 QUOTE = "Terraria magic weapons consume mana, while summoning weapons call minions to fight."
@@ -174,6 +174,8 @@ async def test_replacement_keeps_original_gameplay_request_and_drops_partial_mat
         available = True
 
         async def json(self, prompt, data, **kwargs):
+            if "latest_user_message" in data:
+                return {"profile_observations": []}
             assert "探险打怪" in data["request"]
             assert data["context"]["previous_request_for_replacement"] == "想玩探险打怪的游戏"
             return {"picks": [reply]}
@@ -257,3 +259,57 @@ def test_semantic_profile_is_only_read_by_next_recommendation_after_review(clien
     context = json.loads(agent.model.inputs[-1][-1].content)["context"]
     assert context["habitual_minutes_as_preference"] is None
     assert context["confirmed_global_profile"] == []
+
+
+def test_chat_can_propose_removing_one_profile_record_and_undo(client, app, register):
+    enable_ai(client)
+    set_policy(client, mode="automatic")
+    add(client, value="喜欢 卡牌", category="玩法偏好")
+    add(client, value="喜欢 探索", category="玩法偏好")
+    quote = "请忘掉我喜欢卡牌这条记录"
+    agent = ToolAgent(Settings(_env_file=None), "recommendation")
+    agent.search = Search()
+    agent.model = ScriptedModel(responses=[
+        call("RecommendationReply", {"content": "已提交画像建议。", "profile_observations": [{
+            "intent": "remove", "category": "玩法偏好", "value": "卡牌", "quote": quote,
+        }]}, 1),
+    ])
+    app.state.providers.recommendation = agent
+    chat = write(client, "POST", "/chat-sessions", {"kind": "recommendation"}).raise_for_status().json()
+    task = write(client, "POST", f"/chat-sessions/{chat['id']}/turns", {
+        "client_request_id": uid(), "action": "recommend", "message": quote,
+    }).raise_for_status().json()
+    result = wait_for(
+        lambda: client.get(f"/api/v1/requests/{task['request_id']}"),
+        lambda res: res["status"] not in {"queued", "running"},
+    )["result"]
+    notice = result["personal_updates"][0]
+    assert notice["status"] == "pending_review"
+    before = personal_context(client)
+    assert {item["value"] for item in before["items"]} == {"喜欢 卡牌", "喜欢 探索"}
+    proposal = client.get("/api/v1/personal-info/proposals").json()["items"][0]
+    assert [(op["op"], op["before"], op["after"]) for op in proposal["operations"]] == [
+        ("remove", "喜欢 卡牌", None),
+    ]
+    assert proposal["evidence_refs"][0]["excerpt"] == quote
+    outcome = write(client, "POST", f"/personal-info/proposals/{notice['proposal_id']}/review", {
+        "proposal_revision": 1, "decision": "accept",
+    }).raise_for_status().json()
+    assert outcome["status"] == "applied"
+    assert [item["value"] for item in personal_context(client)["items"]] == ["喜欢 探索"]
+    change = client.get("/api/v1/personal-info/changes").json()["items"][0]
+    write(client, "POST", f"/personal-info/changes/{change['change_id']}/undo",
+          edit_body(revision=personal_context(client)["revision"])).raise_for_status()
+    assert {item["value"] for item in personal_context(client)["items"]} == {"喜欢 卡牌", "喜欢 探索"}
+
+
+def test_removal_observation_requires_an_explicit_request_and_target():
+    for quote in ("我现在不喜欢卡牌", "如果我说请删掉卡牌", "他写了「请删掉卡牌」这个例子"):
+        facts = reviewed_claims(quote, "recommendation", [
+            {"intent": "remove", "category": "玩法偏好", "value": "卡牌", "quote": quote},
+        ])
+        assert not any(fact.remove for fact in facts)
+    facts = reviewed_claims("请删掉「喜欢卡牌」这条记录", "recommendation", [
+        {"intent": "remove", "category": "玩法偏好", "value": "卡牌", "quote": "请删掉「喜欢卡牌」这条记录"},
+    ])
+    assert len(facts) == 1 and facts[0].remove and facts[0].tag == "卡牌"

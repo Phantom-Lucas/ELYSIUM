@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -59,6 +60,9 @@ PLAY_STATUS = {
 }
 UNCERTAIN_TAIL = re.compile(r"是不是|了吗$|了没$|对吗$|吗$|么$|如何|怎么|能不能|但|还是|或者|可能|应该|大概|行不行")
 LOCAL_PLAYSTYLE = re.compile(r"^(?:我)?在?这(?:款|个)游戏(?:里|中)(?:我)?")
+REMOVE_VERBS = r"(?:删除|删掉|移除|忘掉|忘记|别再记|不要再记|清除)"
+REMOVE_REQUEST = re.compile(rf"^(?:(?:请|麻烦|帮我|你|我想|我要)\s*)*(?:{REMOVE_VERBS}|把.+{REMOVE_VERBS})")
+QUOTED_TEXT = re.compile(r'"[^"]*"|“[^”]*”|「[^」]*」|『[^』]*』')
 
 
 @dataclass(frozen=True)
@@ -68,12 +72,14 @@ class PersonalClaim:
     quote: str
     tag: str | None = None
     review_only: bool = False
+    remove: bool = False
 
 
 class ProfileObservation(BaseModel):
     category: str = Field(min_length=1, max_length=64)
-    value: str = Field(min_length=1, max_length=240)
+    value: str = Field(default="", max_length=240)
     quote: str = Field(min_length=4, max_length=320)
+    intent: Literal["upsert", "remove"] = "upsert"
 
 
 def reviewed_claims(message: str, kind: str, observations: object) -> list[PersonalClaim]:
@@ -92,16 +98,32 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
             continue
         quote = item.quote.strip()
         sentence = next((part.strip() for part in re.findall(r"[^。！？!?；;\n]+[。！？!?]?", message)
-                         if quote in part), "")
+                         if quote and quote in part), "")
         if (
             not sentence or item.category not in allowed
             or sentence.rstrip("。！!").endswith(("?", "？", "吗", "么", "如何", "该怎么办"))
-            or re.search(r'["“”「」『』]', sentence)
             or NON_DURABLE.search(sentence) or RETRACTION.search(sentence)
-            or not re.search(r"我|本人", sentence[:100])
         ):
             continue
         category, value = item.category, item.value.strip()
+        if item.intent == "remove":
+            if (
+                not REMOVE_REQUEST.search(QUOTED_TEXT.sub("", quote))
+                or (value and value not in quote)
+                or (not value and category not in quote)
+            ):
+                continue
+            tags = canonical_tags(value) if category == PREFERENCE else []
+            if category == PREFERENCE and len(tags) != 1:
+                continue
+            key = (category, tags[0] if tags else None)
+            if key in selected:
+                ambiguous.add(key)
+                continue
+            selected[key] = PersonalClaim(category, value, quote, key[1], review_only=True, remove=True)
+            continue
+        if re.search(r'["“”「」『』]', sentence) or not re.search(r"我|本人", sentence[:100]):
+            continue
         if not value or value in {"未说明", "未知", "不确定", "未提供", "无", "不详", "暂无"}:
             continue
         if category == "游玩状态":
@@ -181,7 +203,7 @@ def claims_from_message(message: str, kind: str) -> list[PersonalClaim]:
     claims: dict[tuple[str, str | None], PersonalClaim] = {}
     ambiguous = set()
     for sentence in re.findall(r"[^。！？!?；;\n]+[！？!?]?", message):
-        if RETRACTION.search(sentence) or re.search(r"[\"“”「」『』]", sentence):
+        if RETRACTION.search(sentence) or REMOVE_REQUEST.search(sentence) or re.search(r"[\"“”「」『』]", sentence):
             continue
         clauses = re.split(r"[，,]", sentence)
         for part in clauses:

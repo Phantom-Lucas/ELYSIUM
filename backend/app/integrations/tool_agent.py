@@ -335,11 +335,10 @@ class ToolAgent:
         if use_record is None:
             use_record = context.task_state.get("use_personal_record", False)
         capture = (
-            self.kind == "recommendation" and turn.action == "recommend"
-            or self.kind == "guide" and turn.action == "ask" and use_record
+            self.kind == "recommendation" or self.kind == "guide" and use_record
         )
         extraction = None
-        if capture and self.grounding.available and re.search(r"我|本人|记住", turn.message):
+        if capture and self.grounding.available:
             extraction = asyncio.create_task(self.extract_profile(turn.message))
         try:
             async with aclosing(self.answer(context, turn, capture, extraction)) as stream:
@@ -550,7 +549,7 @@ class ToolAgent:
         if context.cancelled.is_set():
             return
         observations = await extraction if extraction else []
-        if not observations and capture and reply:
+        if extraction is None and capture and reply:
             observations = [item.model_dump(mode="json") for item in reply.profile_observations]
         followup = not guide and turn.action not in {"recommend", "replace"}
         if self.grounding.available and followup and not reply and context_data["previous_recommendations"]:

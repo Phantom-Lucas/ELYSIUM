@@ -354,8 +354,9 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
         observations = final.state_patch.pop("profile_observations", None)
         result_payload = final.model_dump(mode="json", exclude={"personal_updates"})
         result_payload["state_patch"].pop("recommendation_request", None)
-        claims = reviewed_claims(turn.message, chat.kind, observations) if (
-            turn.action == "recommend" or (turn.action == "ask" and state.get("use_personal_record"))
+        can_maintain = chat.kind == "recommendation" or state.get("use_personal_record")
+        claims = reviewed_claims(turn.message, chat.kind, observations) if can_maintain and (
+            observations or turn.action in {"recommend", "ask"}
         ) else []
         if chat.kind == "guide":
             # The private cache can contain passages that would spoil a solution.
