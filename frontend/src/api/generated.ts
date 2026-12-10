@@ -1078,6 +1078,12 @@ export interface components {
             text: string;
             /** Source Ids */
             source_ids: string[];
+            /**
+             * Basis
+             * @default source
+             * @enum {string}
+             */
+            basis: "source" | "game_knowledge" | "practical_tip";
         };
         /** LibraryAnalysisResponse */
         LibraryAnalysisResponse: {

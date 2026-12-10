@@ -14,6 +14,25 @@
   font-size: 12px;
 }
 
+#elysium-prototype .el-guide-points {
+  margin-block: 12px;
+  padding-inline-start: 1.6em;
+}
+
+#elysium-prototype .el-guide-points > li + li {
+  margin-block-start: 0.7em;
+}
+
+#elysium-prototype .el-guide-references {
+  color: var(--el-muted);
+  font-size: 0.78em;
+}
+
+#elysium-prototype .el-guide-references > * {
+  display: inline-block;
+  margin-inline-start: 0.5em;
+}
+
 #elysium-prototype .el-fallback {
   min-width: 0;
   overflow: hidden;

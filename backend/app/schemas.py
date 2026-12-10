@@ -227,9 +227,19 @@ class Candidate(Input):
     card_copy: RecommendationCardCopy | None = None
 
 
+GuideBasis = Literal["source", "game_knowledge", "practical_tip"]
+
+
 class GuideStep(Input):
     text: str = Field(min_length=1, max_length=1200)
-    source_ids: list[str] = Field(min_length=1, max_length=3)
+    source_ids: list[str] = Field(max_length=3)
+    basis: GuideBasis = "source"
+
+    @model_validator(mode="after")
+    def check_basis(self):
+        if bool(self.source_ids) != (self.basis == "source"):
+            raise ValueError("标为查证的攻略步骤须关联来源，游戏常识和玩法建议须单独标记")
+        return self
 
 
 class GuideAnswer(Input):

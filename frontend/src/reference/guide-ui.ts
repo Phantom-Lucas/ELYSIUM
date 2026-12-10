@@ -22,6 +22,8 @@ const scopeLabels = {
   unrestricted: "本题允许涉及后续",
 };
 
+const supplementLabels = { game_knowledge: "游戏常识", practical_tip: "玩法建议" };
+
 export function renderGuideProgress(root: HTMLElement, chat: ViewChat) {
   root.querySelector('[data-extension="guide-progress"]')?.remove();
   if (!chat.guideProgress?.length) return;
@@ -67,11 +69,11 @@ export function renderGuideChat(root: HTMLElement, chat: ViewChat, consent: bool
     if (guide.mode) labels.push(guide.mode);
     const sources = new Map(result.evidence.map((source) => [source.source_id, source]));
     const numbered = new Map(result.evidence.map((source, index) => [source.source_id, index + 1]));
-    const steps = element(overview ? "ul" : "ol", "", "el-stack");
+    const steps = element(overview ? "ul" : "ol", "", "el-guide-points");
     for (const step of guide.steps) {
       const row = element("li", "");
-      row.append(element("p", step.text));
-      const citations = element("div", "", "el-row el-small");
+      const paragraph = element("p", step.text);
+      const citations = element("span", "", "el-guide-references");
       for (const id of step.source_ids) {
         const source = sources.get(id);
         if (!source?.url || !URL.canParse(source.url)) continue;
@@ -81,9 +83,13 @@ export function renderGuideChat(root: HTMLElement, chat: ViewChat, consent: bool
         link.href = url.href;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        citations.append(link);
+        citations.append(" ", link);
       }
-      row.append(citations);
+      if (step.basis && step.basis !== "source") {
+        citations.append(" ", element("span", supplementLabels[step.basis]));
+      }
+      if (citations.hasChildNodes()) paragraph.append(citations);
+      row.append(paragraph);
       steps.append(row);
     }
     block.replaceChildren(
@@ -91,7 +97,7 @@ export function renderGuideChat(root: HTMLElement, chat: ViewChat, consent: bool
       element("p", labels.join(" · "), "el-muted el-small"),
       steps,
     );
-    if (guide.partial) block.append(element("p", "目前只展示有依据的部分。", "el-note"));
+    if (guide.partial) block.append(element("p", "还有部分细节有待确认。", "el-note"));
     if (!overview && index === chat.messages.length - 1 && !chat.pending) {
       const controls = element("div", "", "el-actions");
       if (guide.depth !== "solution") controls.append(action("再具体一点", "deeper"));

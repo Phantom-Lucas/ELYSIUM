@@ -101,6 +101,8 @@ async def test_guide_agent_can_retry_search_and_only_accept_returned_quotes():
         call("search_game_web", {"topic": "magic and minion equipment"}, 5),
         call("GuideReply", {"answer_type": "overview", "items": [
             {"text": "魔法武器消耗魔力，召唤武器唤出仆从。", "citations": [{"source": 1, "excerpt": QUOTE}]},
+            {"text": "可以在同一区域试试两种打法，再看自己更习惯主动攻击还是调整走位。",
+             "basis": "practical_tip", "citations": []},
             {"text": "未查到依据的说法。", "citations": [{"source": 1, "excerpt": "Not the original."}]},
         ]}, 6),
     ])
@@ -114,8 +116,34 @@ async def test_guide_agent_can_retry_search_and_only_accept_returned_quotes():
     assert result.kind == "answer"
     assert result.guide.answer_type == "overview"
     assert result.guide.partial
-    assert len(result.guide.steps) == 1
+    assert [step.basis for step in result.guide.steps] == ["source", "practical_tip"]
+    assert not result.guide.steps[1].source_ids
     assert result.evidence[0].excerpt == ""
+
+
+async def test_guide_can_explain_stable_gameplay_without_searching():
+    agent = ToolAgent(Settings(_env_file=None), "guide")
+    agent.search = Search()
+    agent.model = ScriptedModel(responses=[call("GuideReply", {"answer_type": "overview", "items": [
+        {"text": "魔法武器会消耗魔力。持续施放时可以留意魔力条，再安排下一次攻击。",
+         "basis": "game_knowledge", "citations": []},
+    ]}, 1)])
+
+    class Plan:
+        available = True
+
+        async def json(self, _prompt, _data, **_kwargs):
+            return {"answer_type": "overview", "topics": ["魔力怎么消耗"], "queries": []}
+
+    agent.grounding = Plan()
+    result, _ = await run(agent, Library(), "ask", "魔法武器为什么会消耗魔力？")
+    assert result.guide.answer_type == "overview"
+    assert result.guide.spoiler_scope == "current_progress"
+    assert result.guide.steps[0].basis == "game_knowledge"
+    assert not result.guide.partial
+    assert not result.guide.steps[0].source_ids
+    assert not result.evidence
+    assert not agent.search.queries
 
 
 async def test_recommendations_only_use_evidence_from_the_same_library_game():

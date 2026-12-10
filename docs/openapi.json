@@ -9368,8 +9368,17 @@
             },
             "type": "array",
             "maxItems": 3,
-            "minItems": 1,
             "title": "Source Ids"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "source",
+              "game_knowledge",
+              "practical_tip"
+            ],
+            "title": "Basis",
+            "default": "source"
           }
         },
         "additionalProperties": false,

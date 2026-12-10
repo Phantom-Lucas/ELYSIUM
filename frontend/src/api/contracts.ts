@@ -75,7 +75,7 @@ export interface Candidate {
 }
 export interface GuideAnswer {
   answer_type?: "steps" | "overview";
-  steps: Array<{ text: string; source_ids: string[] }>;
+  steps: components["schemas"]["GuideStep"][];
   depth: "hint" | "detailed" | "solution";
   spoiler_scope: "current_progress" | "current_game" | "unrestricted";
   game_version: string | null;

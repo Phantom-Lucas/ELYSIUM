@@ -118,19 +118,25 @@ it("攻略沿用剧透范围并从回答打开带原话的画像提案，支持�
       sources[position - 1].dispatchEvent(new MessageEvent("result", { data: JSON.stringify({ data: {
         kind: "answer", content: text, candidates: [], evidence: [source],
         guide: { depth, spoiler_scope: "current_progress", game_version: "1.0", mode: null, partial: false,
-          steps: [{ text, source_ids: [source.source_id] }] },
+          steps: [{ text, source_ids: [source.source_id] }, ...(position === 2 ? [{
+            text: "可以先在安全位置观察一次，再调整自己的尝试。", basis: "practical_tip", source_ids: [],
+          }] : [])] },
       } }) }));
     });
   }
   await answer(1, "先观察墙面的可用区域。", "hint");
-  expect(await screen.findByText("先观察墙面的可用区域。")).toBeVisible();
-  expect(screen.getByRole("link", { name: "来源 1 · steamcommunity.com" })).toHaveAttribute("href", source.url);
+  const firstStep = await screen.findByText("先观察墙面的可用区域。");
+  expect(firstStep).toBeVisible();
+  const firstSource = screen.getByRole("link", { name: "来源 1 · steamcommunity.com" });
+  expect(firstSource).toHaveAttribute("href", source.url);
+  expect(firstSource.closest("p")).toBe(firstStep);
   fireEvent.click(screen.getByRole("button", { name: "再具体一点" }));
   await waitFor(() => expect(sources).toHaveLength(2));
   expect(requests[1]).toMatchObject({ action: "deepen", game_version: "1.0", spoiler_scope: "current_progress" });
   expect(requests[1]).not.toHaveProperty("help_depth");
   await answer(2, "检查能否在同一房间内改变速度。", "detailed");
   expect(await screen.findByText("具体步骤 · 当前进度以内 · 版本 1.0")).toBeVisible();
+  expect(screen.getByText("玩法建议").closest("p")).toBe(screen.getByText("可以先在安全位置观察一次，再调整自己的尝试。"));
   expect(screen.getByText("先观察墙面的可用区域。")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "查看修改建议" }));
   expect(await screen.findByText(/依据：我已经到达测试室/)).toBeVisible();
