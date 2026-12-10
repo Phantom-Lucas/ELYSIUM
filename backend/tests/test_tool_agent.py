@@ -540,6 +540,43 @@ def test_semantic_observations_preserve_progress_and_reject_temporary_or_hypothe
     ]) == []
 
 
+@pytest.mark.parametrize("suffix", [
+    "，今晚能推荐一款吗？",
+    "，今晚只有半小时，能推荐一款吗？",
+])
+def test_semantic_preference_survives_a_temporary_request_in_the_same_sentence(suffix):
+    quote = "我一向喜欢能自己规划生产链的经营玩法"
+    claims = reviewed_claims(quote + suffix, "recommendation", [
+        {"category": "玩法偏好", "value": "喜欢 经营", "quote": quote},
+    ])
+    assert [(claim.value, claim.quote, claim.review_only) for claim in claims] == [("喜欢 经营", quote, True)]
+
+
+@pytest.mark.parametrize(("prefix", "suffix"), [
+    ("如果", "，今晚能推荐一款吗？"),
+    ("我朋友说，", "，今晚能推荐一款吗？"),
+    ("今晚我才觉得，", "，能推荐一款吗？"),
+    ("「", "」，今晚能推荐一款吗？"),
+    ("", "，真的喜欢吗？"),
+    ("", "，还是你推荐给我的那一种？"),
+    ("", "，只是举例，今晚能推荐一款吗？"),
+    ("", "，今晚别记录，能推荐一款吗？"),
+])
+def test_followup_request_does_not_turn_an_unconfirmed_preference_into_a_claim(prefix, suffix):
+    quote = "我一向喜欢能自己规划生产链的经营玩法"
+    assert reviewed_claims(prefix + quote + suffix, "recommendation", [
+        {"category": "玩法偏好", "value": "喜欢 经营", "quote": quote},
+    ]) == []
+
+
+def test_semantic_progress_survives_a_guide_followup_in_the_same_sentence():
+    quote = "我刚把史莱姆王打完"
+    claims = reviewed_claims(quote + "，接下来应该怎么准备？", "guide", [
+        {"category": "当前进度", "value": "已击败史莱姆王", "quote": quote},
+    ])
+    assert [(claim.category, claim.value, claim.quote) for claim in claims] == [("当前进度", "已击败史莱姆王", quote)]
+
+
 def test_semantic_profile_is_only_read_by_next_recommendation_after_review(client, app, register):
     enable_ai(client)
     set_policy(client, mode="automatic")
@@ -565,7 +602,7 @@ def test_semantic_profile_is_only_read_by_next_recommendation_after_review(clien
             lambda res: res["status"] not in {"queued", "running"},
         )["result"]
 
-    captured = recommend(quote + "，太长的局得等周末。")
+    captured = recommend(quote + "，今晚能推荐一款不太长的游戏吗？")
     notice = captured["personal_updates"][0]
     assert notice["status"] == "pending_review"
     assert "profile_observations" not in captured["state_patch"]

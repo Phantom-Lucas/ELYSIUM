@@ -95,7 +95,9 @@ from quote, for example 卡牌. Use an empty value only when the user clearly na
 such as 游玩习惯 or 当前目标. Include the forget/delete wording and its target in the verbatim excerpt. Never
 interpret a changed preference or a request to stop using context for this turn as a request to delete it.
 Use the latest user message only. Do not use other players, earlier messages, profile records, web results,
-hypotheticals, questions, retracted claims or temporary wishes. For recommendation turns propose durable
+hypotheticals, questions, retracted claims or temporary wishes. A message can assert a lasting preference or
+confirmed progress and then ask for help, even in the same sentence. Quote the factual part verbatim and leave
+the temporary request or follow-up question out of that quote. For recommendation turns propose durable
 玩法偏好, 单次游玩时长 (format as 通常每次玩N分钟 or 通常每次玩N–M分钟), or 游玩频率. For guide turns
 with profile access, propose only clearly stated current facts about this game in categories 游玩状态,
 当前进度, 当前目标, 游玩环境, 本作玩法倾向. Separate actual progress and next goal.

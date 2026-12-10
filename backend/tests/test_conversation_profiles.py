@@ -23,6 +23,7 @@ from .test_recommendation import ModelFixture, SearchFixture, enable_ai, wait_fo
     ("recommendation", "我平时每次玩30到60分钟。", [("单次游玩时长", "通常每次玩30–60分钟")]),
     ("recommendation", "今晚我能玩30到60分钟。", []),
     ("recommendation", "这次不想玩回合制。", []),
+    ("recommendation", "我平时喜欢回合制，别记住，今晚能推荐一款吗？", []),
     ("recommendation", "只玩解谜。", []),
     ("recommendation", "如果以后我不喜欢回合制，再换口味。", []),
     ("recommendation", "我喜欢解谜。我不喜欢解谜。", []),

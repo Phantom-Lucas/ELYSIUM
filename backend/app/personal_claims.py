@@ -64,13 +64,19 @@ KNOWN_TAGS = set(TAG_ALIASES.values()) | set(TAG_NAMES.values()) | {
     "射击", "第一人称射击", "第三人称射击", "恐怖", "推理", "种田", "经营", "竞速",
     "格斗", "音乐", "节奏", "潜行", "刷宝", "塔防", "体育", "类银河战士恶魔城",
 }
+TURN_SPECIFIC = re.compile(r"今天|今晚|这次|这回|这把|这局|本轮")
 NON_DURABLE = re.compile(
-    r"今天|今晚|这次|这回|这把|这局|本轮|暂时|临时|最近|目前只想|有时|偶尔|"
+    TURN_SPECIFIC.pattern + r"|暂时|临时|最近|目前只想|有时|偶尔|"
     r"如果|假如|假设|万一|要是|等我|还没|没有|可能|也许|不确定|好像|据说|"
     r"我朋友|别人|另一个存档|新存档|旧存档|另一个角色|另一个号"
 )
 CONDITIONAL = re.compile(r"如果|假如|假设|万一|要是|等我|我朋友|别人|另[一个]|新存档|旧存档")
-RETRACTION = re.compile(r"才怪|开玩笑|说错了|说反了|只是在举例|其实还?没|并没有")
+RETRACTION = re.compile(r"才怪|开玩笑|说错了|说反了|只是(?:在)?举例|其实还?没|并没有")
+DO_NOT_RECORD = re.compile(r"(?:别|不要|请勿|不用|不必)(?:再)?(?:记录|记住|存入画像|写进画像)")
+PROFILE_FOLLOWUP = re.compile(
+    r"(?:^|能|能否|能不能|可以|请|帮我|给我|想|再)\s*(?:推荐|挑.{0,3}款|选.{0,3}款)"
+    r"|(?:接下来|下一步|之后).{0,8}(?:怎么|如何|[干做](?:什么|啥))"
+)
 PREFERENCE_PREFIX = re.compile(
     r"^(?:我|本人)?(?P<habit>一直都?|长期|通常|平时|一般|以后)?"
     r"(?P<stance>明确排斥|绝对不玩|从来不玩|从不玩|不太喜欢|不喜欢|不爱玩|不爱|讨厌|不玩|更喜欢|偏好|最喜欢|喜欢|爱玩|只玩|常玩)\s*"
@@ -140,6 +146,17 @@ class ReviewedProfileObservation(ProfileObservation):
     note_match: MatchedNote | None = None
 
 
+def observation_statement(sentence: str, quote: str) -> str:
+    """Separate a factual prefix from a subsequent recommendation or guidance request."""
+    quote_end = sentence.index(quote) + len(quote.rstrip("，, \t"))
+    clause_end, *following = re.split(r"[，,]", sentence[quote_end:], maxsplit=2)
+    if len(following) == 2 and TURN_SPECIFIC.search(following[0]):
+        following = following[1:]
+    if following and PROFILE_FOLLOWUP.search(following[0].strip()):
+        return sentence[: quote_end + len(clause_end)].strip()
+    return sentence
+
+
 def reviewed_claims(message: str, kind: str, observations: object) -> list[PersonalClaim]:
     """Add semantic observations with direct provenance and mandatory review."""
     literal_claims = claims_from_message(message, kind)
@@ -161,10 +178,13 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
             continue
         sentence = next((part.strip() for part in re.findall(r"[^。！？!?；;\n]+[。！？!?]?", message)
                          if quote and quote in part), "")
+        if not sentence or category not in allowed or RETRACTION.search(sentence):
+            continue
+        # Keep earlier qualifications and check the whole sentence for retractions or quoted speech.
+        statement = observation_statement(sentence, quote) if item.intent == "upsert" else sentence
         if (
-            not sentence or category not in allowed
-            or sentence.rstrip("。！!").endswith(("?", "？", "吗", "么", "如何", "该怎么办"))
-            or NON_DURABLE.search(sentence) or RETRACTION.search(sentence)
+            statement.rstrip("。！!").endswith(("?", "？", "吗", "么", "如何", "该怎么办"))
+            or NON_DURABLE.search(statement)
         ):
             continue
         if item.intent == "remove":
@@ -185,8 +205,8 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
             selected[key] = PersonalClaim(category, value, quote, tags[0] if tags else None,
                                           review_only=True, remove=True, remove_part=LEGACY_PARTS.get(item.category))
             continue
-        if (REMOVE_REQUEST.search(sentence) or re.search(r'["“”「」『』]', sentence)
-                or not re.search(r"我|本人", sentence[:100])):
+        if (DO_NOT_RECORD.search(sentence) or REMOVE_REQUEST.search(sentence) or re.search(r'["“”「」『』]', sentence)
+                or not re.search(r"我|本人", statement[:100])):
             continue
         if not value or isinstance(value, str) and value in {"未说明", "未知", "不确定", "未提供", "无", "不详", "暂无"}:
             continue
@@ -243,7 +263,7 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
             continue
         if category == PREFERENCE:
             if not (HARD_EXCLUSION.search(quote)
-                    or re.search(r"喜欢|不爱|爱玩|偏[好爱]|讨厌|平常|平时|一向|通常|一直|长期|习惯|记住", sentence)):
+                    or re.search(r"喜欢|不爱|爱玩|偏[好爱]|讨厌|平常|平时|一向|通常|一直|长期|习惯|记住", statement)):
                 continue
             parsed = preference_tags(value)
             if len(parsed) != 1:
@@ -319,7 +339,8 @@ def claims_from_message(message: str, kind: str) -> list[PersonalClaim]:
     claims: dict[tuple[str, str | None], PersonalClaim] = {}
     ambiguous = set()
     for sentence in re.findall(r"[^。！？!?；;\n]+[！？!?]?", message):
-        if RETRACTION.search(sentence) or REMOVE_REQUEST.search(sentence) or re.search(r"[\"“”「」『』]", sentence):
+        if (RETRACTION.search(sentence) or DO_NOT_RECORD.search(sentence)
+                or REMOVE_REQUEST.search(sentence) or re.search(r"[\"“”「」『』]", sentence)):
             continue
         clauses = re.split(r"[，,]", sentence)
         for part in clauses:
