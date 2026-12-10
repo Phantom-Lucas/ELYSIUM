@@ -18,11 +18,15 @@ docker compose up -d --build
 
 访问 [http://localhost:8080](http://localhost:8080)，可体验示例游戏库或注册个人账户。首次启动自动迁移数据库并创建公开示例数据；真实 Steam 导入需在网页配置个人 Key 或在 `.env` 配置站点 `STEAM_WEB_API_KEY`，关联 Steam 后选择游戏导入。
 
-## 库内推荐
+## 游戏推荐
 
 在项目根目录的 `.env` 填写 `RECOMMENDATION_MODEL_BASE_URL`、`RECOMMENDATION_MODEL_API_KEY`、`RECOMMENDATION_MODEL` 和 `TAVILY_API_KEY`。模型地址填写提供方的 OpenAI 兼容基础地址，应用会追加 `/chat/completions`。模型须支持 JSON 输出。可用同一组体验用例分别切换千问和 DeepSeek，比较条件解析、依据质量和用时。
 
 重建或重启容器后，在游戏库打开「游戏库分析」并完成 AI 授权，即可启动后台分析。打开「找一款游戏」可以发起库内推荐、查看检索进度和引用。推荐会按需触发缺失或过期分析的刷新。分析周期由 `LIBRARY_ANALYSIS_REFRESH_DAYS` 控制，默认 7 天。
+
+在推荐页选择「不限是否拥有」后，系统按本轮需求和已确认的整体画像查找并排序公开 Steam 候选。结果通过证据核对后，后端按 Steam AppID 匹配游戏库并标记拥有状态。库外结果提供 Steam 商店入口。选择「换一批」会沿用本轮范围和条件，并排除已展示的游戏。推荐结果中已拥有的游戏可进入游戏库的建议顺序。
+
+开放范围会先按主要玩法需求寻找候选，再核对节奏、时长和收尾方式。完全匹配缺席时，会在主要玩法仍有依据的候选中给出备选，标明未满足或待核实的条件。缺少可核实的新候选时，页面会说明原因。
 
 停止服务：`docker compose down`，数据保留在 Docker 卷中。
 
@@ -40,7 +44,7 @@ docker compose up -d --build
 
 ## Agent 对照验证
 
-`AGENT_ENGINE=langchain` 是默认的推荐和攻略引擎，所用模型需要支持 Tool Calls 与 JSON 输出。`AGENT_ENGINE=workflow` 可用于对照。新引擎按回合载入已授权的画像。推荐会结合完整的库内候选与查证资料，攻略会按问题拆分主题。两者在返回前核对事实与证据。语义提取的画像项保留玩家原话，经审核后才进入已确认画像。
+`AGENT_ENGINE=langchain` 是默认的推荐和攻略引擎，所用模型需要支持 Tool Calls 与 JSON 输出。`AGENT_ENGINE=workflow` 可用于对照库内推荐和攻略，开放范围推荐使用工具调用 Agent。新引擎按回合载入已授权的画像。推荐会结合游戏候选与查证资料，攻略会按问题拆分主题。两者在返回前核对事实与证据。语义提取的画像项保留玩家原话，经审核后才进入已确认画像。
 
 在已安装后端依赖的 Python 环境中，从项目根目录运行以下命令。脚本使用公开游戏样例，首次保存搜索资料，后续复跑复用同一份资料。各方案都会调用配置的模型 API。
 
@@ -83,12 +87,11 @@ python scripts/evaluate_game_assistant.py --snapshot backend/.venv/native-agent-
 - Steam 身份关联、个人 Key 管理、选择性导入游戏库与游玩时长。
 - 整体偏好和习惯、单款游戏状态、章节、进度、目标和玩法倾向。支持会话提案、按类别管理、锁定、审核和撤销。
 - 多会话、任务状态、SSE、取消和建议队列宿主；数据导出与账户删除。
-- 按用户保存的整库分析，以及 LangGraph 库内推荐。模型和 Tavily 配置好后可通过推荐聊天使用。
+- 按用户保存的整库分析，以及库内与开放范围推荐。模型和 Tavily 配置好后可通过推荐聊天使用。
 - LangGraph 游戏攻略，支持版本核对、分层提示、个人记录授权及逐条来源。
 
 未实现或未完成：
 
-- 库外推荐属于后续功能。
 - 归档、Steam AppID 绑定、聊天保留设置及 Steam 解除关联已有后端接口，网页入口尚未完整提供。
 
 ## 项目架构

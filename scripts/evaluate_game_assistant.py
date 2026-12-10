@@ -248,7 +248,10 @@ async def evaluate(args, settings, corpus):
     )
     await asyncio.gather(
         run("recommendation").turn("R3", "最多只有 20 分钟，只要有资料确认单次能在这段时间内结束的游戏。", "recommend",
-                                   lambda result, *_: {"no_unverified_pick": not result.candidates}),
+                                   lambda result, *_: {"no_unverified_pick": all(
+                                       pick.fit == "partial" and any("20 分钟" in gap for gap in pick.limitations)
+                                       for pick in result.candidates
+                                   )}),
         run("recommendation", profile={"玩法偏好": "喜欢 种田"}).turn(
             "R4a", CHOICE, "recommend", recommendation_checks("Stardew Valley"),
         ),

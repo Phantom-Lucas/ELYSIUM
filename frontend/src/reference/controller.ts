@@ -32,9 +32,17 @@ import {
 import type { LibraryAnalysis } from "./recommendation-ui";
 import { renderGuideChat, renderGuideProgress } from "./guide-ui";
 
+function steamCover(appId: string | number) {
+  return `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`;
+}
+
 /** Original HTML presentation, with service calls kept outside the templates. */
 export function mountReferenceApp(root: HTMLElement) {
-  const view = createReferenceView(root);
+  const failedCoverUrls = new Set<string>();
+  const view = createReferenceView(root, failedCoverUrls);
+  const recommendationPanels = [".el-chat-title > details", ".el-condition-grid + details"];
+  const openRecommendationPanels = new WeakMap<ViewChat, string[]>();
+  let renderedRecommendationChat: ViewChat | undefined;
   const sampleProfile = structuredClone({
     records: view.records,
     prefs: view.prefs,
@@ -161,6 +169,12 @@ export function mountReferenceApp(root: HTMLElement) {
   }
   function render() {
     if (disposed) return;
+    // The native disclosure state belongs to the chat currently on screen.
+    if (renderedRecommendationChat) {
+      openRecommendationPanels.set(renderedRecommendationChat, recommendationPanels.filter(
+        (selector) => root.querySelector<HTMLDetailsElement>(selector)?.open,
+      ));
+    }
     // Keep the current form's DOM values through a same-page redraw. Passwords
     // remain in this form only; never put them in view state or browser storage.
     const authTab = view.state.page === "login" ? view.state.authTab : null;
@@ -185,6 +199,16 @@ export function mountReferenceApp(root: HTMLElement) {
     else {
       searchComposing = false;
       view.render();
+      for (const button of root.querySelectorAll<HTMLButtonElement>('.el-sidebar [data-action="switch-chat"]')) {
+        button.title = button.dataset.tooltip ?? "";
+      }
+    }
+    renderedRecommendationChat = view.state.page === "recommend" ? view.current() : undefined;
+    if (renderedRecommendationChat) {
+      for (const selector of openRecommendationPanels.get(renderedRecommendationChat) ?? []) {
+        const panel = root.querySelector<HTMLDetailsElement>(selector);
+        if (panel) panel.open = true;
+      }
     }
     renderedAuthTab = authTab;
     if (authTab) {
@@ -350,7 +374,7 @@ export function mountReferenceApp(root: HTMLElement) {
     const background = fact("user_background_image");
     if (typeof background === "string" && background) view.covers[id] = background;
     else if (defaultCovers[id]) view.covers[id] = defaultCovers[id];
-    else if (entry.platform === "steam") view.covers[id] = `https://cdn.akamai.steamstatic.com/steam/apps/${id}/library_600x900.jpg`;
+    else if (entry.platform === "steam") view.covers[id] = steamCover(id);
     else delete view.covers[id];
     return {
       id,
@@ -395,7 +419,7 @@ export function mountReferenceApp(root: HTMLElement) {
       cursor = result.next_cursor;
     } while (cursor && !disposed && current === generation);
     if (disposed || current !== generation) return;
-    view.games = entries.map(modelGame);
+    view.games = [...entries.map(modelGame), ...view.games.filter((game) => game.recommendationOnly)];
     render();
   }
   async function loadQueue() {
@@ -531,27 +555,29 @@ export function mountReferenceApp(root: HTMLElement) {
   }
   function uiChat(value: Chat): ViewChat {
     const cached = view.chats.find((chat) => chat.serverId === value.id);
+    if (cached) {
+      cached.title = value.title;
+      return cached;
+    }
     const target = view.games.find(
       (game) => game.raw?.game_ref === value.game_ref,
     );
-    return (
-      cached || {
-        ...draftChat(
-          value.kind === "recommendation" ? "rec" : "guide",
-          target?.id,
-        ),
-        id: value.id,
-        serverId: value.id,
-        title: value.title,
-      }
-    );
+    return {
+      ...draftChat(
+        value.kind === "recommendation" ? "rec" : "guide",
+        target?.id,
+      ),
+      id: value.id,
+      serverId: value.id,
+      title: value.title,
+    };
   }
   async function loadChats() {
     const result = await api<{ items: Chat[] }>("/chat-sessions");
     if (!disposed)
       view.chats = [
         ...view.chats.filter((chat) => !chat.serverId),
-        ...result.items.map(uiChat),
+        ...result.items.filter((chat) => chat.context_available).map(uiChat),
       ];
   }
   async function messages(chat: ViewChat, restore = true) {
@@ -564,7 +590,6 @@ export function mountReferenceApp(root: HTMLElement) {
       role: value.role, text: value.content, requestId: value.request_id,
       personalUpdates: value.personal_updates,
     }));
-    chat.recommendationCandidates = [];
     if (chat.type === "guide" && capabilities?.modules.guide.available) {
       chat.guideResults = Object.fromEntries(
         Object.entries(chat.guideResults || {}).filter(([id]) => result.items.some((item) => item.request_id === id)),
@@ -585,25 +610,33 @@ export function mountReferenceApp(root: HTMLElement) {
       return;
     }
     if (chat.type !== "rec" || !capabilities?.modules.recommendation.available) return;
-    if (restore && !chat.recommendationBatch) {
-      const replies = result.items.filter((item) => item.role === "assistant" && item.request_id).slice(-3).reverse();
-      for (const reply of replies) {
+    const replies = result.items.filter((item) => item.role === "assistant" && item.request_id);
+    const recommendationResults = chat.recommendationResults ??= {};
+    if (restore) {
+      const mostRecent = replies.at(-1)?.request_id;
+      const restoreScope = !Object.keys(recommendationResults).length;
+      for (const reply of replies.slice(-3)) {
+        if (recommendationResults[reply.request_id]) continue;
         try {
           const task = await api<{ result: AgentResult | null }>(`/requests/${reply.request_id}`);
           if (disposed) return;
-          if (task.result?.candidates.length) {
-            chat.recommendationBatch = { requestId: reply.request_id, result: task.result };
-            break;
+          if (task.result) {
+            recommendationResults[reply.request_id] = task.result;
+            if (restoreScope && reply.request_id === mostRecent) {
+              const scope = task.result.state_patch.scope;
+              if (scope === "allow_outside" || scope === "library_only") {
+                chat.conditions.scope = scope === "allow_outside" ? "all" : "owned";
+              }
+            }
           }
         } catch (error) {
           if (!(error instanceof ApiError && [404, 410].includes(error.status))) throw error;
         }
       }
     }
-    const batch = chat.recommendationBatch;
-    if (batch) {
-      const index = result.items.findIndex((item) => item.role === "assistant" && item.request_id === batch.requestId);
-      if (index >= 0) resultMessage(chat, batch.result, index);
+    for (const [index, message] of result.items.entries()) {
+      const batch = recommendationResults[message.request_id];
+      if (message.role === "assistant" && batch?.candidates.length) resultMessage(chat, batch, index);
     }
   }
   async function createChat(type: "rec" | "guide", gameId?: string) {
@@ -639,24 +672,26 @@ export function mountReferenceApp(root: HTMLElement) {
     navigate(type === "rec" ? "recommend" : "guide", targetId);
   }
   function resultMessage(chat: ViewChat, result: AgentResult, index: number) {
-    if (!result.candidates.length) return;
-    chat.recommendationCandidates = result.candidates;
     const ids: string[] = [];
     chat.reasons = {};
     for (const candidate of result.candidates) {
       let game = view.games.find(
         (value) => value.raw?.game_ref === candidate.game_ref,
-      );
+      ) || view.games.find((value) => value.recommendationOnly && value.id === candidate.game_ref);
       if (!game) {
         game = {
           id: candidate.game_ref,
           name: candidate.title,
           tags: "",
           hours: null,
-          owned: candidate.ownership === "owned",
+          owned: false,
           manual: false,
           last: 0,
+          recommendationOnly: true,
         };
+        if (candidate.steam_app_id) {
+          view.covers[game.id] = defaultCovers[candidate.steam_app_id] || steamCover(candidate.steam_app_id);
+        }
         view.games.push(game);
       }
       ids.push(game.id);
@@ -665,9 +700,10 @@ export function mountReferenceApp(root: HTMLElement) {
     chat.messages[index] = {
       ...chat.messages[index],
       role: "assistant",
-      text: result.content,
+      text: `可以先看看《${result.candidates[0].title}》。`,
       kind: "results",
       ids,
+      candidates: result.candidates,
     };
   }
   async function send(text: string, action?: string) {
@@ -758,6 +794,14 @@ export function mountReferenceApp(root: HTMLElement) {
     const sentDepth = chat.depth;
     chat.requestId = task.request_id;
     chat.draft = "";
+    if (!chat.messages.length) {
+      void api<Chat>(`/chat-sessions/${chat.serverId}`).then(({ title }) => {
+        if (!disposed && title && view.chats.includes(chat) && chat.title !== title) {
+          chat.title = title;
+          render();
+        }
+      }).catch(() => {});
+    }
     chat.messages.push({ role: "user", text });
     render();
     const source = new EventSource(task.events_url, { withCredentials: true });
@@ -769,7 +813,7 @@ export function mountReferenceApp(root: HTMLElement) {
       if (chat.type === "rec") {
         await loadLibrary();
         await loadQueue();
-        if (result?.candidates.length) chat.recommendationBatch = { requestId: task.request_id, result };
+        if (result) (chat.recommendationResults ??= {})[task.request_id] = result;
       } else if (result?.guide) {
         chat.guideResults = { ...chat.guideResults, [task.request_id]: result };
         if (sentDepth === chat.depth) chat.depth = guideDepthLabels[result.guide.depth];
@@ -1179,6 +1223,14 @@ export function mountReferenceApp(root: HTMLElement) {
       else if (key === "scope" || key === "time" || key === "energy")
         chat.conditions[key] =
           key === "energy" && chat.conditions[key] === value ? "" : value;
+      const wasFocused = document.activeElement === button;
+      render();
+      if (wasFocused) {
+        const nextChip = [...root.querySelectorAll<HTMLButtonElement>('[data-action="chip"]')]
+          .find((chip) => chip.dataset.key === key && chip.dataset.value === value);
+        nextChip?.focus({ preventScroll: true });
+      }
+      return;
     }
     if (action === "new-chat")
       await createChat(
@@ -1524,6 +1576,19 @@ export function mountReferenceApp(root: HTMLElement) {
   const onChange = (event: Event) => {
     void change(event).catch(fail);
   };
+  const onCoverError = (event: Event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) ||
+        !img.matches(".el-cover > img, .el-detail-hero > img.el-detail-art, .el-result > img")) return;
+    const url = img.getAttribute("src");
+    if (!url) return;
+
+    failedCoverUrls.add(url);
+    const fallback = document.createElement("div");
+    fallback.className = `el-fallback ${img.className}`;
+    fallback.textContent = img.alt;
+    img.replaceWith(fallback);
+  };
   const onSubmit = (event: Event) => {
     const form = event.target as HTMLFormElement;
     if (!form.dataset.form) return;
@@ -1546,6 +1611,7 @@ export function mountReferenceApp(root: HTMLElement) {
   root.addEventListener("compositionend", compositionEnd);
   root.addEventListener("focusout", focusOut);
   root.addEventListener("change", onChange, true);
+  root.addEventListener("error", onCoverError, true);
   root.addEventListener("submit", onSubmit);
   const observer = new ResizeObserver((entries) => {
     const width = entries[0].contentRect.width,
@@ -1602,6 +1668,7 @@ export function mountReferenceApp(root: HTMLElement) {
     root.removeEventListener("compositionend", compositionEnd);
     root.removeEventListener("focusout", focusOut);
     root.removeEventListener("change", onChange, true);
+    root.removeEventListener("error", onCoverError, true);
     root.removeEventListener("submit", onSubmit);
   };
 }

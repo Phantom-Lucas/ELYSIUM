@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .core import AppError, now, uid
 from .integrations.contracts import ExecutionContext, Subject
+from .library_analysis import steam_app_id
 from .models import (
     ChatMessage,
     ChatSession,
@@ -29,6 +30,7 @@ from .personal_records import StoredPersonalInfo
 from .profile_fields import GUIDE_HELP
 from .schemas import AgentEvent, AgentResult, PersonalContextResult, PersonalUpdateNotice, Turn
 from .security import utc
+from .steam import game_reference
 
 ACTIVE = {"queued", "running"}
 logger = logging.getLogger(__name__)
@@ -76,6 +78,7 @@ class Runtime:
     def __init__(self):
         self.messages: dict[str, list[dict]] = defaultdict(list)
         self.states: dict[str, dict] = defaultdict(dict)
+        self.chat_titles: dict[str, str] = {}
         self.results: dict[str, dict] = {}
         self.events: dict[str, deque] = defaultdict(lambda: deque(maxlen=100))
         self.sequences: dict[str, int] = defaultdict(int)
@@ -110,6 +113,7 @@ class Runtime:
     def forget_chat(self, chat_id: str, request_ids: list[str]):
         self.messages.pop(chat_id, None)
         self.states.pop(chat_id, None)
+        self.chat_titles.pop(chat_id, None)
         for request_id in request_ids:
             self.cancel(request_id)
             self.results.pop(request_id, None)
@@ -136,10 +140,15 @@ def commit_batch(db, user_id: str, request: TaskRequest, result: AgentResult, st
     queue = db.scalar(select(SuggestedQueue).where(SuggestedQueue.user_id == user_id).with_for_update())
     if queue is None:
         raise AppError(409, "QUEUE_UNAVAILABLE", "建议队列尚未初始化")
+    new_refs = []
     for candidate in result.candidates:
         reference = db.get(GameRef, str(candidate.game_ref))
         if not reference or reference.identity_status != "resolved":
             raise AppError(422, "UNKNOWN_GAME_IDENTITY", "推荐结果包含未确认的游戏标识")
+        if candidate.steam_app_id is not None and (
+            reference.platform != "steam" or reference.external_id != str(candidate.steam_app_id)
+        ):
+            raise AppError(422, "UNKNOWN_GAME_IDENTITY", "推荐结果的 Steam AppID 与游戏标识不一致")
         entry = db.scalar(
             select(LibraryEntry).where(LibraryEntry.user_id == user_id, LibraryEntry.game_ref == reference.id)
         )
@@ -150,13 +159,13 @@ def commit_batch(db, user_id: str, request: TaskRequest, result: AgentResult, st
             raise AppError(422, "OWNERSHIP_MISMATCH", "推荐结果的拥有状态与游戏库不一致")
         if candidate.ownership == "owned" and not actual_owned:
             raise AppError(422, "OWNERSHIP_MISMATCH", "推荐结果的拥有状态与游戏库不一致")
-        if state.get("scope", "library_only") == "library_only" and (
-            not actual_owned or entry.archived or entry.hidden
-        ):
+        hidden = entry and (entry.archived or entry.hidden)
+        if state.get("scope", "library_only") == "library_only" and (not actual_owned or hidden):
             raise AppError(422, "OUTSIDE_LIBRARY", "库内推荐包含不符合范围的游戏")
-    old = list(db.scalars(select(QueueItem).where(QueueItem.user_id == user_id).order_by(QueueItem.position)))
-    new_refs = [str(candidate.game_ref) for candidate in result.candidates]
-    remaining = [(item.game_ref, item.last_batch_id) for item in old if item.game_ref not in new_refs]
+        if hidden:
+            raise AppError(422, "CANDIDATE_EXCLUDED", "推荐结果包含已隐藏或归档的游戏")
+        if actual_owned:
+            new_refs.append(reference.id)
     batch = RecommendationBatch(
         id=batch_id, user_id=user_id, session_id=request.session_id, request_id=request.id
     )
@@ -171,6 +180,10 @@ def commit_batch(db, user_id: str, request: TaskRequest, result: AgentResult, st
                 ownership_at_result=candidate.ownership,
             )
         )
+    if not new_refs:
+        return batch.id
+    old = list(db.scalars(select(QueueItem).where(QueueItem.user_id == user_id).order_by(QueueItem.position)))
+    remaining = [(item.game_ref, item.last_batch_id) for item in old if item.game_ref not in new_refs]
     db.execute(delete(QueueItem).where(QueueItem.user_id == user_id))
     db.flush()
     for position, (game_ref, source_batch) in enumerate([(ref, batch.id) for ref in new_refs] + remaining):
@@ -237,6 +250,22 @@ class OwnedTools:
         with self.app.state.db.session() as db:
             return [asdict(game) for game in read_library_games(db, self.subject.user_id, candidates_only=True)]
 
+    async def steam_candidate(self, app_id: int) -> dict | None:
+        self.check()
+        with self.app.state.db.session() as db:
+            reference = game_reference(db, app_id)
+            entry = db.scalar(select(LibraryEntry).where(
+                LibraryEntry.user_id == self.subject.user_id, LibraryEntry.game_ref == reference.id,
+            ))
+            if entry and (entry.hidden or entry.archived):
+                return None
+            candidate = {
+                "game_ref": reference.id, "entry_id": entry.id if entry else None,
+                "ownership": entry.ownership if entry else "not_owned",
+            }
+            db.commit()
+            return candidate
+
     async def query_library_analysis(self):
         self.check()
         return self.app.state.library_analysis.request(self.subject.user_id, summary=True)
@@ -302,8 +331,14 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                     state[key] = value
             if turn.action == "replace":
                 state["excluded_game_refs"] = list(state.get("shown_game_refs", []))
+                if state.get("scope") == "allow_outside" and state["excluded_game_refs"]:
+                    references = db.scalars(select(GameRef).where(GameRef.id.in_(state["excluded_game_refs"])))
+                    state["excluded_steam_app_ids"] = [
+                        app_id for reference in references if (app_id := steam_app_id(reference)) is not None
+                    ]
             elif turn.action == "recommend":
                 state.pop("excluded_game_refs", None)
+                state.pop("excluded_steam_app_ids", None)
             if turn.feedback:
                 state["last_feedback"] = turn.feedback
             current = {
@@ -314,7 +349,10 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                 "created_at": now().isoformat(),
             }
             messages.append(current)
-            provider = getattr(app.state.providers, "recommendation" if chat.kind == "recommendation" else "guide")
+            providers = app.state.providers
+            provider = providers.recommendation if chat.kind == "recommendation" else providers.guide
+            if chat.kind == "recommendation" and state.get("scope") == "allow_outside" and providers.outside_recommendation:
+                provider = providers.outside_recommendation
             time_budget = getattr(provider, "time_budget_seconds", 30)
             context = ExecutionContext(
                 subject,

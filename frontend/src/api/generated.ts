@@ -868,12 +868,17 @@ export interface components {
             ownership: "owned" | "not_owned" | "unknown";
             /** Title */
             title: string;
+            /** Steam App Id */
+            steam_app_id?: number | null;
+            /** Fit */
+            fit?: ("direct" | "partial") | null;
             /** Reason */
             reason: string;
             /** Limitations */
             limitations?: string[];
             /** Evidence */
             evidence?: components["schemas"]["EvidenceRef"][];
+            card_copy?: components["schemas"]["RecommendationCardCopy"] | null;
         };
         /** ChangeOperation */
         ChangeOperation: {
@@ -1388,6 +1393,15 @@ export interface components {
             proposal_revision: number;
             /** Operations */
             operations: components["schemas"]["ChangeOperation"][];
+        };
+        /** RecommendationCardCopy */
+        RecommendationCardCopy: {
+            /** Gameplay */
+            gameplay?: string | null;
+            /** Match */
+            match: string;
+            /** Caution */
+            caution?: string | null;
         };
         /** RecommendationConditions */
         RecommendationConditions: {

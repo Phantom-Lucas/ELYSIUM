@@ -65,10 +65,13 @@ export interface Candidate {
   game_ref: string;
   rank: number;
   title: string;
+  steam_app_id?: number | null;
+  fit?: "direct" | "partial" | null;
   ownership: "owned" | "not_owned" | "unknown";
   reason: string;
   limitations: string[];
   evidence: EvidenceRef[];
+  card_copy?: components["schemas"]["RecommendationCardCopy"] | null;
 }
 export interface GuideAnswer {
   answer_type?: "steps" | "overview";

@@ -40,6 +40,7 @@ export interface ViewGame {
   manual: boolean;
   note?: string;
   raw?: Game;
+  recommendationOnly?: boolean;
 }
 export interface ViewChat {
   id: string;
@@ -54,6 +55,7 @@ export interface ViewChat {
     ids?: string[];
     requestId?: string;
     personalUpdates?: PersonalUpdateNotice[];
+    candidates?: Candidate[];
   }>;
   conditions: {
     scope: string;
@@ -74,8 +76,7 @@ export interface ViewChat {
   recommendationProgress?: string[];
   guideProgress?: string[];
   guideResults?: Record<string, AgentResult>;
-  recommendationCandidates?: Candidate[];
-  recommendationBatch?: { requestId: string; result: AgentResult };
+  recommendationResults?: Record<string, AgentResult>;
 }
 export interface ReferenceState {
   page: string;
@@ -113,4 +114,4 @@ export interface ReferenceView {
   game(id: string): ViewGame | undefined;
   newChat(type: "rec" | "guide", game?: string): ViewChat;
 }
-export function createReferenceView(root: HTMLElement): ReferenceView;
+export function createReferenceView(root: HTMLElement, failedCoverUrls?: ReadonlySet<string>): ReferenceView;

@@ -8771,6 +8771,34 @@
             "minLength": 1,
             "title": "Title"
           },
+          "steam_app_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4294967295.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steam App Id"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "direct",
+                  "partial"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
           "reason": {
             "type": "string",
             "maxLength": 4000,
@@ -8790,6 +8818,16 @@
             },
             "type": "array",
             "title": "Evidence"
+          },
+          "card_copy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecommendationCardCopy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -10290,6 +10328,48 @@
           "operations"
         ],
         "title": "ProposalRevision"
+      },
+      "RecommendationCardCopy": {
+        "properties": {
+          "gameplay": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gameplay"
+          },
+          "match": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Match"
+          },
+          "caution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caution"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "match"
+        ],
+        "title": "RecommendationCardCopy"
       },
       "RecommendationConditions": {
         "properties": {

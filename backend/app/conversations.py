@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import case, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -30,21 +31,50 @@ from .security import Principal, check_revision, db_session, principal
 from .tasks import ACTIVE, execute, get_chat, get_request, serialize_message
 
 router = APIRouter()
+DEFAULT_TITLES = {"recommendation": "推荐新会话", "guide": "攻略新会话"}
 
 
-def chat_payload(chat, runtime=None):
+def question_title(question: str | None) -> str | None:
+    if not question:
+        return None
+    text = " ".join(question.replace("\x00", "").split())
+    text = re.sub(r"^(?:你好|您好|哈喽|hi|hello)(?:[\s，,。！!]+|$)", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(?:请(?:问一下|问|帮我|推荐)|帮我)[\s，,：:]*", "", text)
+    if not any(char.isalnum() for char in text):
+        return None
+    if len(text) > 28:
+        return text[:27].rstrip(" ，,。！!?？；;、") + "…"
+    return text.rstrip(" ，,。！!?？；;、")
+
+
+def first_question(session_id):
+    return (
+        select(ChatMessage.content)
+        .where(ChatMessage.session_id == session_id, ChatMessage.role == "user")
+        .order_by(ChatMessage.created_at, ChatMessage.id)
+        .limit(1)
+    )
+
+
+def existing_title(db, chat, runtime):
+    if chat.retention == "session":
+        return runtime.chat_titles.get(chat.id, chat.title)
+    if chat.title == DEFAULT_TITLES[chat.kind]:
+        return question_title(db.scalar(first_question(chat.id))) or chat.title
+    return chat.title
+
+
+def chat_payload(chat, runtime, title=None):
     return {
         "id": chat.id,
         "kind": chat.kind,
-        "title": chat.title,
+        "title": title if title is not None else chat.title,
         "game_ref": chat.game_ref,
         "retention": chat.retention,
         "revision": chat.revision,
         "created_at": chat.created_at.isoformat(),
         "expires_at": chat.expires_at.isoformat(),
-        "context_available": chat.retention == "saved_30d"
-        or runtime is not None
-        and chat.id in runtime.states,
+        "context_available": chat.retention == "saved_30d" or chat.id in runtime.states,
     }
 
 
@@ -61,8 +91,14 @@ def request_payload(row):
 
 @router.get("/chat-sessions", tags=["会话"])
 def list_chats(request: Request, actor: Principal = Depends(principal), db: Session = Depends(db_session)):
-    rows = db.scalars(
-        select(ChatSession)
+    legacy_question = case(
+        (
+            (ChatSession.retention == "saved_30d") & ChatSession.title.in_(DEFAULT_TITLES.values()),
+            first_question(ChatSession.id).scalar_subquery(),
+        )
+    )
+    rows = db.execute(
+        select(ChatSession, legacy_question)
         .where(
             ChatSession.user_id == actor.user.id,
             ChatSession.expires_at > now(),
@@ -71,7 +107,14 @@ def list_chats(request: Request, actor: Principal = Depends(principal), db: Sess
         .order_by(ChatSession.created_at.desc(), ChatSession.id)
         .limit(200)
     )
-    return {"items": [chat_payload(row, request.app.state.runtime) for row in rows], "next_cursor": None}
+    runtime = request.app.state.runtime
+    return {
+        "items": [
+            chat_payload(row, runtime, runtime.chat_titles.get(row.id) or question_title(question))
+            for row, question in rows
+        ],
+        "next_cursor": None,
+    }
 
 
 @router.post("/chat-sessions", status_code=201, tags=["会话"])
@@ -103,7 +146,7 @@ def create_chat(
         game_ref=str(body.game_ref) if body.game_ref else None,
         retention=retention,
         expires_at=expires,
-        title="推荐新会话" if body.kind == "recommendation" else "攻略新会话",
+        title=DEFAULT_TITLES[body.kind],
     )
     db.add(chat)
     db.commit()
@@ -118,7 +161,9 @@ def detail(
     actor: Principal = Depends(principal),
     db: Session = Depends(db_session),
 ):
-    return chat_payload(get_chat(db, actor.subject, session_id), request.app.state.runtime)
+    chat = get_chat(db, actor.subject, session_id)
+    runtime = request.app.state.runtime
+    return chat_payload(chat, runtime, existing_title(db, chat, runtime))
 
 
 @router.patch("/chat-sessions/{session_id}", tags=["会话"])
@@ -137,10 +182,12 @@ def edit_chat(
     )
     if active:
         raise AppError(409, "REQUEST_ACTIVE", "请先等待当前请求结束或取消")
+    title = existing_title(db, chat, runtime)
     if body.retention and body.retention != chat.retention:
         if body.retention == "saved_30d":
             if chat.id not in runtime.states:
                 raise AppError(410, "CONTEXT_EXPIRED", "临时上下文已失效")
+            chat.title = title
             chat.state_json = dict(runtime.states[chat.id])
             chat.expires_at = now() + timedelta(days=request.app.state.settings.chat_retention_days)
             for message in runtime.messages[chat.id]:
@@ -182,17 +229,21 @@ def edit_chat(
             task_ids = select(TaskRequest.id).where(TaskRequest.session_id == chat.id)
             db.execute(delete(ChatMessage).where(ChatMessage.session_id == chat.id))
             db.execute(delete(TaskResult).where(TaskResult.request_id.in_(task_ids)))
-            chat.state_json, chat.title = {}, "推荐新会话" if chat.kind == "recommendation" else "攻略新会话"
+            chat.state_json, chat.title = {}, DEFAULT_TITLES[chat.kind]
             chat.auth_session_id, chat.expires_at = actor.session.id, actor.session.expires_at
         chat.retention = body.retention
     if body.title is not None:
         if chat.retention == "saved_30d":
-            chat.title = body.title.strip() or "新会话"
+            chat.title = title = body.title.strip() or "新会话"
         else:
             raise AppError(422, "SAVE_HISTORY_REQUIRED", "保存会话后才能持久保存自定义标题")
     chat.revision += 1
     db.commit()
-    return chat_payload(chat, runtime)
+    if chat.retention == "saved_30d":
+        runtime.chat_titles.pop(chat.id, None)
+    elif title != chat.title:
+        runtime.chat_titles[chat.id] = title
+    return chat_payload(chat, runtime, title)
 
 
 def remove_chat(app, db, chat):
@@ -279,7 +330,8 @@ async def turn(
     )
     if body.action not in allowed:
         raise AppError(422, "INVALID_ACTION", "操作与会话类型不匹配")
-    if chat.retention == "session" and chat.id not in request.app.state.runtime.states:
+    runtime = request.app.state.runtime
+    if chat.retention == "session" and chat.id not in runtime.states:
         raise AppError(410, "CONTEXT_EXPIRED", "临时会话已失效")
     request.app.state.limiter.check(f"generate:{actor.user.id}", 20, 86400)
     active = db.scalar(
@@ -289,17 +341,25 @@ async def turn(
         if not body.replace_active:
             raise AppError(409, "REQUEST_ACTIVE", "本会话已有请求正在进行")
         active.status, active.finished_at = "superseded", now()
-        request.app.state.runtime.cancel(active.id)
+        runtime.cancel(active.id)
         db.flush()
     row = TaskRequest(
         session_id=chat.id, client_request_id=str(body.client_request_id), input_digest=fingerprint
     )
     db.add(row)
+    title = None
+    if body.action in {"recommend", "ask"} and existing_title(db, chat, runtime) == DEFAULT_TITLES[chat.kind]:
+        title = question_title(body.message)
+        if title and chat.retention == "saved_30d":
+            chat.title = title
+            chat.revision += 1
     try:
         db.commit()
     except IntegrityError as error:
         raise AppError(409, "REQUEST_CONFLICT", "请求已提交，请按原编号查询") from error
-    request.app.state.runtime.spawn(execute(request.app, actor.subject, row.id, body))
+    if title and chat.retention == "session":
+        runtime.chat_titles[chat.id] = title
+    runtime.spawn(execute(request.app, actor.subject, row.id, body))
     return request_payload(row)
 
 

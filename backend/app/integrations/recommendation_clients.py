@@ -61,12 +61,15 @@ class TavilySearch:
         self.key = key.strip()
         self.available = bool(self.key)
 
-    async def search(self, query: str) -> list[dict]:
+    async def search(self, query: str, *, include_domains: list[str] | None = None) -> list[dict]:
+        payload = {"query": query, "max_results": 3, "search_depth": "basic", "include_answer": False}
+        if include_domains:
+            payload["include_domains"] = include_domains
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
             response = await client.post(
                 "https://api.tavily.com/search",
                 headers={"Authorization": f"Bearer {self.key}"},
-                json={"query": query, "max_results": 3, "search_depth": "basic", "include_answer": False},
+                json=payload,
             )
             response.raise_for_status()
             body = response.json()

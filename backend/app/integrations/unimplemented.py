@@ -30,3 +30,4 @@ class Providers:
     guide: object = field(default_factory=lambda: UnimplementedAgent("guide_agent"))
     # None selects the application's built-in persistent personal record service.
     personal_info: object | None = None
+    outside_recommendation: object | None = None

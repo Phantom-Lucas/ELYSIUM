@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import App from "../App";
 import type { Game } from "../api/client";
 
@@ -139,6 +139,24 @@ it.each([[2150, "35.8"], [3582, "59.7"], [540, "9"], [0, "0"]])("%i 分钟在卡
   fireEvent.click(card);
   expect(screen.getByText(new RegExp(`游玩时长 ${expected} 小时`))).toBeInTheDocument();
   expect(entry.platform_data.playtime_minutes).toBe(minutes);
+});
+it("Steam 封面加载失败后用游戏名代替，再进详情和游戏库时保留占位", async () => {
+  entry.platform = "steam";
+  entry.external_id = "3527290";
+  entry.platform_data = { name: entry.display_name, app_id: 3527290, playtime_minutes: 624, image_ref: null, fetched_at: "2026-12-01" };
+  const { container } = render(<App />);
+  const card = await screen.findByRole("button", { name: "我的游戏，10.4 小时" });
+  fireEvent.error(within(card).getByRole("img", { name: entry.display_name }));
+  expect(within(card).queryByRole("img")).not.toBeInTheDocument();
+  expect(within(card).getByText(entry.display_name)).toHaveClass("el-fallback");
+  expect(within(card).getByText("10.4 小时")).toBeInTheDocument();
+
+  fireEvent.click(card);
+  expect(container.querySelector(".el-detail-art.el-fallback")).toHaveTextContent(entry.display_name);
+  fireEvent.click(screen.getByRole("button", { name: /返回游戏库/ }));
+  const returned = screen.getByRole("button", { name: "我的游戏，10.4 小时" });
+  expect(within(returned).queryByRole("img")).not.toBeInTheDocument();
+  expect(within(returned).getByText(entry.display_name)).toHaveClass("el-fallback");
 });
 it("不支持的图片和超过大小限制的文件在请求前拒绝", async () => {
   const input = await detail();

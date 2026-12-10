@@ -7,9 +7,10 @@ from uuid import uuid4
 from sqlalchemy import select
 
 from app.core import now
-from app.models import ChatMessage, LibraryEntry, QueueItem, RecommendationBatch, TaskRequest
+from app.models import ChatMessage, ChatSession, LibraryEntry, QueueItem, RecommendationBatch, TaskRequest
 from app.schemas import AgentEvent, AgentResult
 from app.tasks import commit_batch
+
 from .conftest import write
 
 
@@ -118,6 +119,52 @@ def test_cancel_fences_late_result(client, app, register):
     result = client.get("/api/v1/requests/" + request["request_id"]).json()
     assert result["status"] == "cancelled" and result["result"] is None
     assert client.get("/api/v1/chat-sessions/" + chat["id"] + "/messages").json()["items"] == []
+
+
+def test_first_question_titles_temporary_chat_and_survives_saving(client, app, register):
+    _, chat = setup_turn(client, app)
+    session_path = f"/chat-sessions/{chat['id']}"
+    first = send(client, chat, message="你好！请帮我推荐适合两人玩的解谜游戏？").raise_for_status().json()
+    expected_title = "推荐适合两人玩的解谜游戏"
+    assert client.get(f"/api/v1{session_path}").json()["title"] == expected_title
+    assert wait_request(client, first["request_id"])["status"] == "succeeded"
+    with app.state.db.session() as db:
+        assert db.get(ChatSession, chat["id"]).title == "推荐新会话"
+
+    saved = write(client, "PATCH", session_path, {"expected_revision": chat["revision"], "retention": "saved_30d"})
+    assert saved.raise_for_status().json()["title"] == expected_title
+    follow_up = send(client, chat, action="replace", message="换一批").raise_for_status().json()
+    assert wait_request(client, follow_up["request_id"])["status"] == "succeeded"
+    with app.state.db.session() as db:
+        assert db.get(ChatSession, chat["id"]).title == expected_title
+
+    temporary = write(client, "PATCH", session_path, {
+        "expected_revision": saved.json()["revision"], "retention": "session",
+    })
+    assert temporary.raise_for_status().json()["title"] == expected_title
+    with app.state.db.session() as db:
+        assert db.get(ChatSession, chat["id"]).title == "推荐新会话"
+    assert write(client, "DELETE", session_path).status_code == 204
+    assert chat["id"] not in app.state.runtime.chat_titles
+
+
+def test_saved_chat_with_legacy_title_reads_first_question(client, app, register):
+    _, chat = setup_turn(client, app, retention="saved_30d")
+    first = send(client, chat, message="想玩可以长期经营的种田游戏").raise_for_status().json()
+    assert wait_request(client, first["request_id"])["status"] == "succeeded"
+    with app.state.db.session() as db:
+        row = db.get(ChatSession, chat["id"])
+        assert row.title == "想玩可以长期经营的种田游戏"
+        row.title = "推荐新会话"
+        db.commit()
+
+    session_path = f"/chat-sessions/{chat['id']}"
+    by_id = client.get(f"/api/v1{session_path}").raise_for_status().json()
+    listed = client.get("/api/v1/chat-sessions").raise_for_status().json()["items"]
+    assert [item["title"] for item in listed] == [by_id["title"]] == ["想玩可以长期经营的种田游戏"]
+    renamed = write(client, "PATCH", session_path, {"expected_revision": by_id["revision"], "title": "种田候选"})
+    assert renamed.raise_for_status().json()["title"] == "种田候选"
+    assert client.get(f"/api/v1{session_path}").json()["title"] == "种田候选"
 
 
 def test_revoking_ai_consent_stops_pending_generation(client, app, register):

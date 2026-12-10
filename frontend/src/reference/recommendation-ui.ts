@@ -1,3 +1,4 @@
+import type { Candidate } from "../api/contracts";
 import type { ViewChat } from "./view.js";
 
 export interface LibraryAnalysis {
@@ -133,34 +134,70 @@ export function renderRecommendationChat(root: HTMLElement, chat: ViewChat, cons
   if (!header) return;
   header.querySelector(".el-row > .el-muted")?.remove();
   header.append(consentControl(consent));
-  for (const choice of root.querySelectorAll<HTMLButtonElement>('[data-key="scope"][data-value="all"]')) {
-    choice.disabled = true;
-    choice.title = "本阶段支持库内推荐";
-  }
   renderRecommendationProgress(root, chat);
-  const cards = [...root.querySelectorAll<HTMLElement>(".el-result")];
-  const candidates = chat.recommendationCandidates || [];
-  for (const [index, card] of cards.slice(-candidates.length).entries()) {
-    const candidate = candidates[index];
-    if (!candidate) continue;
-    const tradeoffs = card.querySelector("p.el-muted");
-    if (candidate.limitations.length && tradeoffs)
-      tradeoffs.textContent = candidate.limitations.join("。") + "。";
-    else tradeoffs?.remove();
-    const placeholder = card.querySelector("details");
-    if (!placeholder) continue;
-    if (!candidate.evidence.length) {
-      placeholder.remove();
-      continue;
+  const batches = chat.messages.flatMap((message) => message.candidates?.length ? [message.candidates] : []);
+  let batchIndex = 0;
+  for (const answer of root.querySelectorAll<HTMLElement>(".el-answer")) {
+    const cards = [...answer.querySelectorAll<HTMLElement>(".el-result")];
+    if (!cards.length) continue;
+    const batch = batches[batchIndex++];
+    if (!batch) continue;
+    if (batch.every((candidate) => candidate.ownership !== "owned")) {
+      answer.querySelector(":scope > p.el-note")?.remove();
     }
-    const details = element("details", "");
-    details.append(element("summary", "查看推荐依据"));
-    for (const evidence of candidate.evidence) {
-      if (evidence.excerpt) details.append(element("p", evidence.excerpt, "el-small"));
-      const hostname = evidence.url && URL.canParse(evidence.url) ? new URL(evidence.url).hostname : "";
-      const link = sourceLink(evidence.url, `${evidence.applicability || "来源"} · ${hostname}`);
-      if (link) details.append(link);
+    for (const [index, card] of cards.entries()) {
+      if (batch[index]) renderCandidate(card, batch[index]);
     }
-    placeholder.replaceWith(details);
   }
+}
+
+function renderCandidate(card: HTMLElement, candidate: Candidate) {
+  const reason = card.querySelector("p");
+  if (reason) {
+    reason.textContent = candidate.card_copy?.match || candidate.reason;
+    const gameplay = candidate.card_copy?.gameplay;
+    if (gameplay && gameplay !== reason.textContent) reason.before(element("p", gameplay));
+  }
+  const detail = card.querySelector<HTMLButtonElement>('[data-action="detail"]');
+  const outside = detail?.dataset.id === candidate.game_ref;
+  const label = card.querySelector(".el-tag");
+  if (label) {
+    label.textContent = { owned: "已拥有", not_owned: outside ? "未在库中" : "未拥有", unknown: "拥有状态未知" }[candidate.ownership];
+    if (candidate.fit === "partial") label.after(element("span", "备选 · 部分匹配", "el-tag el-warning"));
+  }
+  if (outside && candidate.steam_app_id) {
+    const url = `https://store.steampowered.com/app/${candidate.steam_app_id}/`;
+    const link = sourceLink(url, "查看 Steam 商店 ↗");
+    if (link) card.querySelector(".el-row")?.replaceChildren(link);
+  }
+  const tradeoffs = card.querySelector("p.el-muted");
+  const firstLimit = candidate.limitations[0]?.split(/[。！？；\n]/, 1)[0].trim() || "";
+  const preview = firstLimit.length > 60 ? `${firstLimit.slice(0, 59)}…` : firstLimit;
+  const caution = (candidate.card_copy?.caution || preview).trim().replace(/[。！？.!?]+$/, "");
+  if (caution && tradeoffs) {
+    tradeoffs.textContent = /…$/.test(caution) ? caution : `${caution}。`;
+    tradeoffs.classList.add("el-recommendation-caution");
+  } else tradeoffs?.remove();
+
+  const more = candidate.limitations.filter((limit) => limit.trim().replace(/[。！？.!?]+$/, "") !== caution);
+  const placeholder = card.querySelector("details");
+  if (!placeholder) return;
+  if (!candidate.evidence.length && !more.length) {
+    placeholder.remove();
+    return;
+  }
+  const details = element("details", "");
+  details.append(element("summary", candidate.evidence.length ? "查看推荐依据" : "查看取舍"));
+  for (const evidence of candidate.evidence) {
+    if (evidence.excerpt) details.append(element("p", evidence.excerpt, "el-small"));
+    const hostname = evidence.url && URL.canParse(evidence.url) ? new URL(evidence.url).hostname : "";
+    const link = sourceLink(evidence.url, `${evidence.applicability || "来源"} · ${hostname}`);
+    if (link) details.append(link);
+  }
+  if (more.length) {
+    const list = element("ul", "", "el-small el-muted");
+    for (const limit of more) list.append(element("li", limit));
+    details.append(list);
+  }
+  placeholder.replaceWith(details);
 }

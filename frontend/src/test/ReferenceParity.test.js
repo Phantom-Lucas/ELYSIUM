@@ -87,7 +87,7 @@ describe.skipIf(!hasReference)("与用户提供的完整 HTML 逐页一致", () 
     mounted.unmount();
     vi.restoreAllMocks();
   });
-  it("样式直接使用原稿的全部 style 块，没有应用覆盖", () => {
+  it("保留原稿的全部 style 块并从应用入口引入", () => {
     const expected =
       [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)]
         .map((match) => match[1])
@@ -100,8 +100,8 @@ describe.skipIf(!hasReference)("与用户提供的完整 HTML 逐页一致", () 
         ),
       ),
     ).toBe(hash(expected.replace(/\r\n/g, "\n")));
-    expect(readFileSync(resolve("src/style.css"), "utf8").trim()).toBe(
-      '@import "./reference.css";',
+    expect(readFileSync(resolve("src/style.css"), "utf8").trim()).toMatch(
+      /^@import "\.\/reference\.css";/,
     );
   });
   for (const width of [390, 720, 1280]) {

@@ -1,1 +1,44 @@
 @import "./reference.css";
+
+#elysium-prototype .el-chat-link > button:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#elysium-prototype .el-result p.el-recommendation-caution {
+  color: var(--el-muted);
+  font-size: 12px;
+}
+
+#elysium-prototype .el-fallback {
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border-radius: 1px;
+  font-size: clamp(14px, 1.8vw, 22px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+#elysium-prototype .el-cover > .el-fallback {
+  padding: 12px 10px 24px;
+}
+
+#elysium-prototype .el-fallback.el-detail-art {
+  width: 100%;
+  max-width: 160px;
+  height: auto;
+}
+
+#elysium-prototype .el-result > .el-fallback {
+  width: 68px;
+  height: 102px;
+  padding: 6px;
+  font-size: 11px;
+}

@@ -208,14 +208,23 @@ class EvidenceRef(Input):
     applicability: str = ""
 
 
+class RecommendationCardCopy(Input):
+    gameplay: str | None = Field(default=None, min_length=1, max_length=300)
+    match: str = Field(min_length=1, max_length=240)
+    caution: str | None = Field(default=None, min_length=1, max_length=60)
+
+
 class Candidate(Input):
     game_ref: UUID
     rank: int = Field(ge=1, le=3)
     ownership: Literal["owned", "not_owned", "unknown"]
     title: str = Field(min_length=1, max_length=200)
+    steam_app_id: int | None = Field(default=None, gt=0, le=4294967295)
+    fit: Literal["direct", "partial"] | None = None
     reason: str = Field(min_length=1, max_length=4000)
     limitations: list[str] = Field(default_factory=list)
     evidence: list[EvidenceRef] = Field(default_factory=list)
+    card_copy: RecommendationCardCopy | None = None
 
 
 class GuideStep(Input):
