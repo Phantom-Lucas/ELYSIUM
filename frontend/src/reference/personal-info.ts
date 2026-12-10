@@ -1,14 +1,14 @@
 import { api, patch, post } from "../api/client";
 import type { components } from "../api/generated";
 import type { ReferenceView, ViewItem } from "./view.js";
+import {
+  canonicalProfileCategory, formatProfileParts, freeProfileCategory, gameProfileFields, overallProfileFields, profileFormValue,
+} from "./profile-fields";
 
 type Schema = components["schemas"];
 type Context = Schema["PersonalContextResult"];
 type Proposal = Schema["PersonalProposal"];
 type Policy = Schema["PersonalPolicy"];
-export const overallProfileFields = ["玩法偏好", "游玩习惯", "游玩频率"];
-export const gameProfileFields = ["游玩状态", "当前章节", "当前进度", "当前目标", "游戏版本", "游戏模式", "玩法倾向"];
-export const freeProfileCategory = "自由条目";
 const conversationCategories = [...overallProfileFields, ...gameProfileFields, freeProfileCategory];
 
 export interface FreeProfileNote {
@@ -32,8 +32,10 @@ function portId(id: string) {
   return `${prefix}-0000-4000-8000-${sample[2].padStart(12, "0")}`;
 }
 
-export function personalValueText(value: unknown): string {
+export function personalValueText(value: unknown, category = ""): string {
   if (value == null) return "";
+  const parts = formatProfileParts(category, value);
+  if (parts) return parts;
   if (typeof value === "string") return value;
   const note = readFreeProfileNote(value);
   if (note) return `${note.title}：${note.detail}`;
@@ -78,8 +80,10 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
     revisions.set(key, result.revision ?? 0);
     const values: ViewItem[] = (result.items || []).map((value) => ({
       id: value.item_id,
-      category: value.category,
-      text: personalValueText(value.value),
+      category: canonicalProfileCategory(value.category),
+      storedCategory: value.category,
+      rawValue: value.value,
+      text: personalValueText(value.value, value.category),
       note: value.category === freeProfileCategory ? readFreeProfileNote(value.value) : undefined,
       locked: value.locked,
       revision: value.revision,
@@ -106,11 +110,11 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
     view.proposals = values.map((value) => ({
       id: value.proposal_id,
       target: value.target === "global" ? "profile" : target(value.library_entry_id),
-      category: value.operations.length === 1 ? value.operations[0].category || "个人信息" : "多项变更",
+      category: value.operations.length === 1 ? canonicalProfileCategory(value.operations[0].category || "个人信息") : "多项变更",
       text: value.operations.map((op) => value.operations.length === 1
-        ? personalValueText(op.after) : `${op.category || "个人信息"} · ${personalValueText(op.after) || "移除"}`).join("；"),
+        ? personalValueText(op.after, op.category || "") : `${canonicalProfileCategory(op.category || "个人信息")} · ${personalValueText(op.after, op.category || "") || "移除"}`).join("；"),
       before: value.operations.map((op) => value.operations.length === 1
-        ? personalValueText(op.before) : `${op.category || "个人信息"} · ${personalValueText(op.before) || "空"}`).join("；"),
+        ? personalValueText(op.before, op.category || "") : `${canonicalProfileCategory(op.category || "个人信息")} · ${personalValueText(op.before, op.category || "") || "空"}`).join("；"),
       evidence: (value.evidence_refs || []).map((source) => source.excerpt).filter(Boolean).join("；"),
       status: value.status === "pending_review" ? "待审核" : value.status,
       raw: value,
@@ -127,9 +131,15 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
     view.state.mode = { manual: "自己管理", review: "审核后更新", automatic: "AI 管理", per_category: "部分 AI 管理" }[master];
     const labels = { manual: "仅手动", review: "审核后采用", automatic: "自动采用", per_category: "审核后采用" };
     view.state.rules = Object.fromEntries(
-      [...new Set([...conversationCategories, ...policies.keys()])]
+      [...new Set([...conversationCategories, ...[...policies.keys()].map(canonicalProfileCategory)])]
         .filter((category) => category !== "*")
-        .map((category) => [category, labels[policies.get(category)?.mode || "manual"]]),
+        .map((category) => {
+          const legacyModes = new Set((result.items || []).filter((policy) =>
+            policy.category !== category && canonicalProfileCategory(policy.category) === category,
+          ).map((policy) => policy.mode));
+          const oldMode = legacyModes.size === 1 ? [...legacyModes][0] : "manual";
+          return [category, labels[policies.get(category)?.mode || oldMode]];
+        }),
     );
   }
   async function loadHistory() {
@@ -149,7 +159,7 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
     await Promise.all([loadContext("profile"), loadProposals(), loadPolicies(), loadHistory(),
       ...(key !== "profile" && view.game(key)?.raw ? [loadContext(key)] : [])]);
   }
-  async function saveItem(key: string, id: string, category: string, value: string | FreeProfileNote) {
+  async function saveItem(key: string, id: string, category: string, value: unknown) {
     const version = epoch;
     const body = {
       operation_id: crypto.randomUUID(),
@@ -201,7 +211,9 @@ export function personalInfoClient(view: ReferenceView, available: () => boolean
         proposal_revision: proposal.raw?.proposal_revision ?? 1,
         operations: operations.map((operation) => {
           if (operation.op === "remove") return operation;
-          const value = String(values.get(operations.length === 1 ? "text" : operation.operation_id) || "").trim();
+          const name = operations.length === 1 ? "text" : operation.operation_id;
+          const value = profileFormValue(values, operation.category || "", name);
+          if (typeof value !== "string" || values.has(`${name}.milestone`)) return { ...operation, after: value };
           const note = operation.category === freeProfileCategory ? readFreeProfileNote(operation.after) : undefined;
           if (note) return { ...operation, after: { ...note, detail: value } };
           if (value === personalValueText(operation.after)) return operation;

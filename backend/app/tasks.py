@@ -5,6 +5,7 @@ import json
 import logging
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
+
 from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -25,6 +26,7 @@ from .models import (
 )
 from .personal_claims import reviewed_claims
 from .personal_records import StoredPersonalInfo
+from .profile_fields import GUIDE_HELP
 from .schemas import AgentEvent, AgentResult, PersonalContextResult, PersonalUpdateNotice, Turn
 from .security import utc
 
@@ -394,10 +396,16 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                         # Keep the result and its profile side effects atomic, while a profile
                         # failure must not discard a valid answer.
                         with db.begin_nested():
+                            overall = [claim for claim in claims if claim.category == GUIDE_HELP] if entry_id else []
+                            recorded_at = datetime.fromisoformat(current["created_at"])
                             notices = personal.capture_turn(
-                                db, subject, entry_id, claims, current["id"],
-                                datetime.fromisoformat(current["created_at"]),
+                                db, subject, entry_id, [claim for claim in claims if claim not in overall],
+                                current["id"], recorded_at,
                             )
+                            if overall:
+                                notices.extend(personal.capture_turn(
+                                    db, subject, None, overall, current["id"], recorded_at,
+                                ))
                     except (AppError, SQLAlchemyError) as error:
                         logger.warning("Profile update failed for request %s (%s)", request_id, type(error).__name__)
                         notices = [PersonalUpdateNotice(

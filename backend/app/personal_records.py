@@ -29,13 +29,25 @@ from .models import (
     User,
 )
 from .personal_claims import (
-    FREE_NOTE,
-    PREFERENCE,
-    PREFERENCE_CATEGORIES,
+    excluded_preference_tags,
     free_note,
     free_note_limit,
     note_key,
     preference_tags,
+)
+from .profile_fields import (
+    ENVIRONMENT,
+    FREE_NOTE,
+    GUIDE_HELP,
+    PREFERENCE,
+    PREFERENCE_CATEGORIES,
+    PROFILE_PARTS,
+    PROGRESS,
+    canonical_category,
+    combine_profile_values,
+    profile_categories,
+    profile_parts,
+    valid_parts,
 )
 from .schemas import (
     ChangeOperation,
@@ -72,6 +84,11 @@ def validate_value(category, value):
         raise AppError(422, "RECORD_TOO_LARGE", "每条个人记录最多 8000 字符")
     if category.strip() == FREE_NOTE and not free_note(value):
         raise AppError(422, "INVALID_FREE_NOTE", "自由条目需要 1～32 字的标题和 1～240 字的内容")
+    category = category.strip()
+    if (category in {ENVIRONMENT, GUIDE_HELP} or category == PROGRESS and isinstance(value, dict)) and not valid_parts(
+        category, value,
+    ):
+        raise AppError(422, "INVALID_PROFILE_FIELD", f"请填写有效的「{category}」内容")
 
 
 def check_free_capacity(db, record, delta):
@@ -283,9 +300,12 @@ class StoredPersonalInfo:
             if operation.item_id and operation.op != "add":
                 item, _ = self.owned_item(db, subject, str(operation.item_id))
                 category = item.category
-            modes.append(policies.get(category, "manual") if master == "per_category" else master)
-            if operation.category and operation.category != category:
-                modes.append(policies.get(operation.category, "manual") if master == "per_category" else master)
+            modes.append(policies.get(canonical_category(category), policies.get(category, "manual"))
+                         if master == "per_category" else master)
+            if operation.category and canonical_category(operation.category) != canonical_category(category):
+                modes.append(policies.get(canonical_category(operation.category),
+                                          policies.get(operation.category, "manual"))
+                             if master == "per_category" else master)
             if FREE_NOTE in {category, operation.category}:
                 modes.append("review")
         return modes
@@ -392,10 +412,10 @@ class StoredPersonalInfo:
         master = policies.get("*", "manual")
         if master == "manual" or not claims:
             return []
-        categories = {
+        categories = profile_categories({
             category for claim in claims
             for category in (PREFERENCE_CATEGORIES if claim.tag else [claim.category])
-        }
+        })
         scope = "game" if entry_id else "global"
         record = self.context(db, subject, scope, entry_id)
         items = list(db.scalars(select(Item).where(
@@ -436,20 +456,37 @@ class StoredPersonalInfo:
                     claim.tag in preference_tags(item.value, negative_default=item.category == "不喜欢的玩法")
                 )]
             else:
-                matches = [item for item in items if item.category == claim.category]
+                matches = [item for item in items if canonical_category(item.category) == claim.category]
+                if not claim.remove and claim.category in PROFILE_PARTS and len(matches) > 1:
+                    exact = [item for item in matches if item.category == claim.category]
+                    if exact:
+                        matches = exact
+                    else:
+                        keys = profile_parts(claim.category, value).keys()
+                        matching_parts = [item for item in matches if profile_parts(item.category, item.value).keys() & keys]
+                        if len(matching_parts) == 1:
+                            matches = matching_parts
             if claim.remove and claim.category != FREE_NOTE and not claim.tag and claim.value:
-                matches = [item for item in matches if isinstance(item.value, str) and claim.value in item.value]
+                matches = [item for item in matches if any(claim.value in text for text in (
+                    [item.value] if isinstance(item.value, str) else profile_parts(item.category, item.value).values()
+                ))]
+            if claim.remove_part:
+                matches = [item for item in matches if claim.remove_part in profile_parts(item.category, item.value)]
             item = matches[0] if len(matches) == 1 else None
             category = item.category if item and claim.remove else claim.category
-            mode = policies.get(category, "manual") if master == "per_category" else master
+            fallback = policies.get(item.category, "manual") if item else "manual"
+            mode = policies.get(claim.category, fallback) if master == "per_category" else master
+            if item and not claim.remove:
+                value = combine_profile_values(category, item.category, item.value, value)
             if mode not in groups or (claim.remove and not matches):
                 continue
             if claim.review_only or claim.remove:
                 mode = "review"
             if item and not claim.remove and (
-                item.value == value or claim.tag and preference_tags(
+                item.category == category and item.value == value or claim.tag and preference_tags(
                     matches[0].value, negative_default=matches[0].category == "不喜欢的玩法"
                 ).get(claim.tag) == value.startswith("喜欢 ")
+                and (claim.tag in excluded_preference_tags(item.value)) == (claim.tag in excluded_preference_tags(value))
             ):
                 continue
             if matches and (not item or item.locked or utc(item.updated_at) > message_time or (
@@ -466,10 +503,22 @@ class StoredPersonalInfo:
                 if item:
                     touched_notes.add(item.id)
                 free_count += int(item is None)
+            remove = claim.remove
+            if remove and item and canonical_category(category) in PROFILE_PARTS and (claim.remove_part or claim.value):
+                parts = profile_parts(category, item.value)
+                targeted = [key for key, text in parts.items() if key == claim.remove_part or (
+                    not claim.remove_part and claim.value in text
+                )]
+                if len(targeted) != 1:
+                    blocked.add(claim.category)
+                    continue
+                del parts[targeted[0]]
+                if parts:
+                    value, remove = parts, False
             operation = ChangeOperation(
-                operation_id=uid(), op="remove" if claim.remove else "replace" if item else "add", category=category,
+                operation_id=uid(), op="remove" if remove else "replace" if item else "add", category=category,
                 item_id=item.id if item else None, temporary_id=None if item else uid(),
-                before=item.value if item else None, after=None if claim.remove else value,
+                before=item.value if item else None, after=None if remove else value,
             )
             groups[mode].append((operation, claim.quote))
         notices = []
@@ -499,7 +548,7 @@ class StoredPersonalInfo:
                 evidence_refs=[EvidenceRef(
                     source_id=message_id, kind="user", excerpt=quote, retrieved_at=message_time,
                     applicability="本轮玩家原话",
-                ) for quote in dict.fromkeys(quote for _, quote in changes)],
+                ) for quote in dict.fromkeys(part for _, quote in changes for part in quote.splitlines())],
             )
             outcome = self.store_proposal(db, subject, proposal, force_review=mode == "review")
             record = self.context(db, subject, scope, entry_id)

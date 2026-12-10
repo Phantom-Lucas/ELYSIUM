@@ -16,7 +16,17 @@ from langsmith import tracing_context
 from pydantic import BaseModel, Field, HttpUrl, StrictBool, ValidationError
 
 from ..core import AppError, digest, now
-from ..personal_claims import GAME_CATEGORIES, PLAYSTYLE, claims_from_message
+from ..personal_claims import claims_from_message
+from ..profile_fields import (
+    ENVIRONMENT,
+    GAME_CATEGORIES,
+    PLAYSTYLE,
+    PROGRESS,
+    guide_defaults,
+    profile_categories,
+    profile_summary,
+    progress_text,
+)
 from ..schemas import AgentEvent, AgentResult, EvidenceRef, GuideAnswer, GuideStep, Turn
 from .contracts import ExecutionContext
 from .recommendation_clients import ChatCompletionModel, TavilySearch
@@ -232,13 +242,10 @@ class GuideAgent:
         records = {}
         record_position = None
         if use_record:
-            result = await context.tools.query_personal_context("game", game["id"], GAME_CATEGORIES)
-            for item in result.items:
-                if not isinstance(item.value, str):
-                    continue
-                records[item.category] = item.value[:300]
-                if item.category in {"当前进度", "当前章节"}:
-                    record_position = records[item.category]
+            result = await context.tools.query_personal_context("game", game["id"], profile_categories(GAME_CATEGORIES))
+            records = {item["category"]: item["value"][:300] if isinstance(item["value"], str) else item["value"]
+                       for item in profile_summary(result.items)}
+            record_position = progress_text(records.get(PROGRESS))
             progress("guide_records", f"已读取这款游戏的 {len(records)} 条相关个人记录")
         previous = context.task_state.get("guide_previous") or {}
         if not use_record and previous.get("use_record"):
@@ -313,15 +320,16 @@ class GuideAgent:
         version = form_version or mentioned_version or (explicit_version or "").strip()
         if turn.game_version is None:
             version = version or prior.get("version")
-        version = version or records.get("游戏版本")
-        mode = literal(intent.mode, player_text) or prior.get("mode") or records.get("游戏模式")
+        environment = records.get(ENVIRONMENT, {})
+        version = version or environment.get("version")
+        mode = literal(intent.mode, player_text) or prior.get("mode") or environment.get("mode")
         same_context = all(
             not value or not prior.get(key) or normalized(value) == normalized(prior[key])
             for key, value in (("version", version), ("mode", mode))
         )
         record_matches = all(
-            not value or not records.get(key) or normalized(value) == normalized(records[key])
-            for key, value in (("游戏版本", version), ("游戏模式", mode))
+            not value or not environment.get(key) or normalized(value) == normalized(environment[key])
+            for key, value in (("version", version), ("mode", mode))
         )
         claims = {claim.category: claim.value for claim in claims_from_message(turn.message, "guide")}
         record_position = player["record_position"] if record_matches else None
@@ -329,17 +337,17 @@ class GuideAgent:
         if record_position and previous.get("records_key") != player["records_key"]:
             previous_position = None
         position = (
-            claims.get("当前进度") or claims.get("当前章节")
+            progress_text(claims.get(PROGRESS))
             or literal(intent.progress, player_text)
             or previous_position
             or record_position
         )
-        scope = turn.spoiler_scope or context.task_state.get("spoiler_scope") or "current_progress"
-        depth = (
+        depth, scope = await guide_defaults(
+            context.tools,
             turn.help_depth
             or (prior.get("depth") if follow_up else None)
-            or context.task_state.get("help_depth")
-            or "hint"
+            or context.task_state.get("help_depth"),
+            turn.spoiler_scope or context.task_state.get("spoiler_scope"),
         )
         if turn.action == "deepen":
             depth = DEPTHS[min(DEPTHS.index(depth) + 1, len(DEPTHS) - 1)]
@@ -468,9 +476,10 @@ class GuideAgent:
 
     def model_context(self, state: GuideState) -> dict:
         records, conditions = state["player"]["records"], state["conditions"]
+        environment = records.get(ENVIRONMENT, {})
         compatible = all(
-            not records.get(field) or not conditions[key] or normalized(records[field]) == normalized(conditions[key])
-            for field, key in (("游戏版本", "version"), ("游戏模式", "mode"))
+            not environment.get(key) or not conditions[key] or normalized(environment[key]) == normalized(conditions[key])
+            for key in ("version", "mode")
         )
         stated = {claim.category: claim.value for claim in claims_from_message(state["turn"].message, "guide")}
         return {
@@ -482,6 +491,7 @@ class GuideAgent:
             if state["turn"].background is not None
             else state["context"].task_state.get("background", ""),
             "conditions": conditions,
+            "game_environment": environment if compatible else {},
             "answer_type": state["intent"].answer_type,
             "current_goal": stated.get("当前目标") or (records.get("当前目标") if compatible else None),
             "gameplay_preference": stated.get(PLAYSTYLE) or (records.get(PLAYSTYLE) if compatible else None),

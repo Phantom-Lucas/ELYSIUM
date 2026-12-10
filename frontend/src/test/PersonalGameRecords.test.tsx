@@ -46,33 +46,37 @@ async function detail() {
 
 it("状态、章节、进度和目标快捷入口保存真实条目，重新打开仍保留并显示更新时间", async () => {
   await detail();
-  for (const [button, category, text] of [["记录状态", "游玩状态", "游玩中"], ["记录章节", "当前章节", "第三章"], ["记录进度", "当前进度", "已击败第一位 Boss"], ["记录目标", "当前目标", "探索下一片区域"]]) {
+  for (const [button, category, text] of [["记录状态", "游玩状态", "游玩中"], ["记录进度", "当前进度", "已击败第一位 Boss"], ["记录目标", "当前目标", "探索下一片区域"]]) {
     fireEvent.click(screen.getByRole("button", { name: button }));
     expect(await screen.findByLabelText("类别")).toHaveValue(category);
-    fireEvent.input(screen.getByLabelText("内容"), { target: { value: text } });
+    if (category === "当前进度") {
+      fireEvent.input(screen.getByLabelText("章节或区域"), { target: { value: "第三章" } });
+    }
+    fireEvent.input(screen.getByLabelText(category === "当前进度" ? "当前进展" : "内容"), { target: { value: text } });
     fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
     await screen.findByText("个人记录已保存。");
-    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText(text, { exact: category !== "当前进度" })).toBeInTheDocument();
   }
-  expect(items).toHaveLength(4);
-  expect(document.querySelectorAll('[data-extension="record-updated"]')).toHaveLength(4);
+  expect(items).toHaveLength(3);
+  expect(items[1]).toMatchObject({ value: { chapter: "第三章", milestone: "已击败第一位 Boss" } });
+  expect(document.querySelectorAll('[data-extension="record-updated"]')).toHaveLength(3);
   expect(screen.queryByText(/画像管理为预留模块/)).toBeNull();
   cleanup();
   await detail();
-  expect(await screen.findByText("已击败第一位 Boss")).toBeInTheDocument();
+  expect(await screen.findByText(/第三章.*已击败第一位 Boss/)).toBeInTheDocument();
   expect(screen.getByText("探索下一片区域")).toBeInTheDocument();
-  expect(requests.mock.calls.filter(([, options]) => options?.method === "POST" && String(options.body).includes("library_entry_id"))).toHaveLength(4);
+  expect(requests.mock.calls.filter(([, options]) => options?.method === "POST" && String(options.body).includes("library_entry_id"))).toHaveLength(3);
 });
 
 it("版本冲突时保留个人记录表单和中文输入，重试成功前不显示已保存", async () => {
   await detail();
   fireEvent.click(screen.getByRole("button", { name: "记录进度" }));
-  const field = await screen.findByLabelText("内容");
+  const field = await screen.findByLabelText("当前进展");
   fireEvent.input(field, { target: { value: "尚未保存的中文进度" } });
   rejectSave = true;
   fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
   await screen.findByText("记录已更新，请刷新后比较");
-  expect(screen.getByLabelText("内容")).toHaveValue("尚未保存的中文进度");
+  expect(screen.getByLabelText("当前进展")).toHaveValue("尚未保存的中文进度");
   expect(screen.queryByText("个人记录已保存。")).toBeNull();
   expect(items).toHaveLength(0);
   rejectSave = false;
@@ -85,7 +89,8 @@ it("自由条目使用独立标题和内容保存，并在游戏详情中显示"
   await detail();
   fireEvent.click(screen.getByRole("button", { name: "+ 添加记录" }));
   const category = await screen.findByLabelText("类别");
-  expect(screen.getByRole("option", { name: "游戏版本" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "游玩环境" })).toBeInTheDocument();
+  expect(screen.queryByRole("option", { name: "当前章节" })).toBeNull();
   fireEvent.change(category, { target: { value: "自由条目" } });
   expect(screen.getByText(/已使用 0\/3 条/)).toBeInTheDocument();
   fireEvent.input(screen.getByLabelText("条目标题"), { target: { value: "合作条件" } });
@@ -94,5 +99,18 @@ it("自由条目使用独立标题和内容保存，并在游戏详情中显示"
   expect(await screen.findByText("合作条件：平时只用文字交流")).toBeInTheDocument();
   expect(items[0]).toMatchObject({
     category: "自由条目", value: { title: "合作条件", detail: "平时只用文字交流" },
+  });
+});
+
+it("游玩环境在同一条记录中保存版本、难度、模式和模组", async () => {
+  await detail();
+  fireEvent.click(screen.getByRole("button", { name: "记录环境" }));
+  expect(await screen.findByLabelText("类别")).toHaveValue("游玩环境");
+  for (const [label, value] of [["游戏版本", "1.4.4"], ["难度", "专家"], ["游戏模式", "多人"], ["模组", "灾厄"]])
+    fireEvent.input(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
+  expect(await screen.findByText(/游戏版本：1\.4\.4.*模组：灾厄/)).toBeInTheDocument();
+  expect(items[0]).toMatchObject({
+    category: "游玩环境", value: { version: "1.4.4", difficulty: "专家", mode: "多人", mods: "灾厄" },
   });
 });

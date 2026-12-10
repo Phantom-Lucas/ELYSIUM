@@ -9,15 +9,22 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .library_analysis import TAG_ALIASES, tags_from
-
-PREFERENCE = "玩法偏好"
-HABIT = "游玩习惯"
-FREQUENCY = "游玩频率"
-PLAYSTYLE = "玩法倾向"
-FREE_NOTE = "自由条目"
-GLOBAL_CATEGORIES = [PREFERENCE, HABIT, FREQUENCY]
-PREFERENCE_CATEGORIES = [PREFERENCE, "类型偏好", "游戏偏好", "不喜欢的玩法", "长期偏好"]
-GAME_CATEGORIES = ["游玩状态", "当前章节", "当前进度", "当前目标", "游戏版本", "游戏模式", PLAYSTYLE]
+from .profile_fields import (
+    ENVIRONMENT,
+    FREE_NOTE,
+    GAME_CATEGORIES,
+    GLOBAL_CATEGORIES,
+    GUIDE_HELP,
+    HABIT,
+    LEGACY_PARTS,
+    PLAYSTYLE,
+    PREFERENCE,
+    PROGRESS,
+    canonical_category,
+    combine_profile_values,
+    profile_parts,
+    valid_parts,
+)
 
 
 class FreeNote(BaseModel):
@@ -66,12 +73,17 @@ CONDITIONAL = re.compile(r"如果|假如|假设|万一|要是|等我|我朋友|�
 RETRACTION = re.compile(r"才怪|开玩笑|说错了|说反了|只是在举例|其实还?没|并没有")
 PREFERENCE_PREFIX = re.compile(
     r"^(?:我|本人)?(?P<habit>一直都?|长期|通常|平时|一般|以后)?"
-    r"(?P<stance>从来不玩|从不玩|不太喜欢|不喜欢|不爱玩|不爱|讨厌|不玩|更喜欢|偏好|最喜欢|喜欢|爱玩|只玩|常玩)\s*"
+    r"(?P<stance>明确排斥|绝对不玩|从来不玩|从不玩|不太喜欢|不喜欢|不爱玩|不爱|讨厌|不玩|更喜欢|偏好|最喜欢|喜欢|爱玩|只玩|常玩)\s*"
 )
-NEGATIVE_PREFERENCE = {"从来不玩", "从不玩", "不太喜欢", "不喜欢", "不爱玩", "不爱", "讨厌", "不玩"}
+HARD_EXCLUSION = re.compile(r"明确排斥|绝对不玩|(?:永远|以后)都?别推荐")
+NEGATIVE_PREFERENCE = {"明确排斥", "绝对不玩", "从来不玩", "从不玩", "不太喜欢", "不喜欢", "不爱玩", "不爱", "讨厌", "不玩"}
 HABIT_PATTERN = re.compile(
     r"^(?:我)?(?:通常|一般|平时|习惯)(?:每次|一局|一坐下就)?(?:只)?(?:玩|能玩)"
     r"(?:大约|大概|约)?\s*(?:(\d{1,3})\s*(分钟|小时)|(半小时))(?:左右)?$"
+)
+HABIT_RANGE = re.compile(
+    r"^(?:我)?(?:通常|一般|平时|习惯)?(?:每次|一局)?(?:只)?(?:玩|能玩)?\s*"
+    r"(\d{1,3})\s*(分钟|小时)?\s*(?:到|至|[-–—~～])\s*(\d{1,3})\s*(分钟|小时)$"
 )
 GAME_PATTERNS = (
     ("当前章节", re.compile(r"^(?:我)?(?:现在|目前)?(?:已经?|刚)?(?:打到|玩到|推进到)(第[一二三四五六七八九十百零0-9]+[章节幕关](?:[：: ][\w· -]{1,36})?)$")),
@@ -99,6 +111,7 @@ class PersonalClaim:
     review_only: bool = False
     remove: bool = False
     note_match: MatchedNote | None = None
+    remove_part: str | None = None
 
 
 class NoteMatch(BaseModel):
@@ -117,7 +130,7 @@ class MatchedNote(BaseModel):
 
 class ProfileObservation(BaseModel):
     category: str = Field(min_length=1, max_length=64)
-    value: str = Field(default="", max_length=240)
+    value: str | dict[str, str] = ""
     quote: str = Field(min_length=4, max_length=320)
     intent: Literal["upsert", "remove"] = "upsert"
     title: str = Field(default="", max_length=32)
@@ -132,7 +145,7 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
     literal_claims = claims_from_message(message, kind)
     if not isinstance(observations, list):
         return literal_claims
-    allowed = {*GLOBAL_CATEGORIES, FREE_NOTE} if kind == "recommendation" else {*GAME_CATEGORIES, FREE_NOTE}
+    allowed = {*GLOBAL_CATEGORIES, FREE_NOTE} if kind == "recommendation" else {*GAME_CATEGORIES, GUIDE_HELP, FREE_NOTE}
     selected = {(claim.category, claim.tag): claim for claim in literal_claims}
     literal_categories = {claim.category for claim in literal_claims}
     ambiguous = set()
@@ -142,20 +155,23 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
         except ValidationError:
             continue
         quote = item.quote.strip()
+        category = canonical_category(item.category)
+        value = item.value.strip() if isinstance(item.value, str) else item.value
+        if isinstance(value, str) and len(value) > 240:
+            continue
         sentence = next((part.strip() for part in re.findall(r"[^。！？!?；;\n]+[。！？!?]?", message)
                          if quote and quote in part), "")
         if (
-            not sentence or item.category not in allowed
+            not sentence or category not in allowed
             or sentence.rstrip("。！!").endswith(("?", "？", "吗", "么", "如何", "该怎么办"))
             or NON_DURABLE.search(sentence) or RETRACTION.search(sentence)
         ):
             continue
-        category, value = item.category, item.value.strip()
         if item.intent == "remove":
             if (
-                not REMOVE_REQUEST.search(QUOTED_TEXT.sub("", quote))
+                not isinstance(value, str) or not REMOVE_REQUEST.search(QUOTED_TEXT.sub("", quote))
                 or (value and value not in quote)
-                or (not value and category not in quote)
+                or (not value and category not in quote and item.category not in quote)
                 or (category == FREE_NOTE and not value)
             ):
                 continue
@@ -167,12 +183,12 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
                 ambiguous.add(key)
                 continue
             selected[key] = PersonalClaim(category, value, quote, tags[0] if tags else None,
-                                          review_only=True, remove=True)
+                                          review_only=True, remove=True, remove_part=LEGACY_PARTS.get(item.category))
             continue
         if (REMOVE_REQUEST.search(sentence) or re.search(r'["“”「」『』]', sentence)
                 or not re.search(r"我|本人", sentence[:100])):
             continue
-        if not value or value in {"未说明", "未知", "不确定", "未提供", "无", "不详", "暂无"}:
+        if not value or isinstance(value, str) and value in {"未说明", "未知", "不确定", "未提供", "无", "不详", "暂无"}:
             continue
         if category == FREE_NOTE:
             note = free_note({"title": item.title, "detail": value})
@@ -184,32 +200,57 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
                 ambiguous.add(key)
             selected[key] = claim
             continue
+        if category in {PROGRESS, ENVIRONMENT, GUIDE_HELP}:
+            if item.category in LEGACY_PARTS:
+                value = profile_parts(item.category, value)
+            if isinstance(value, dict) and not valid_parts(category, value):
+                continue
+            if category == ENVIRONMENT and (
+                not isinstance(value, dict) or any(text not in quote for text in value.values())
+            ):
+                continue
+            if category == GUIDE_HELP and (
+                not isinstance(value, dict) or not re.search(r"以后|默认|通常|一直|平时|每次|记住", quote)
+            ):
+                continue
+            key = (category, None)
+            if prior := selected.get(key):
+                if prior.remove:
+                    ambiguous.add(key)
+                elif not profile_parts(category, prior.value).keys() & profile_parts(category, value).keys():
+                    combined = combine_profile_values(category, category, prior.value, value)
+                    selected[key] = PersonalClaim(category, combined, prior.quote + "\n" + quote, review_only=True)
+            else:
+                selected[key] = PersonalClaim(category, value, quote, review_only=True)
+            continue
+        if not isinstance(value, str):
+            continue
         if category == "游玩状态":
             if status := PLAY_STATUS.get(value):
                 value = status
             else:
                 progress = next(
                     (claim for claim in extract_clause(value, "guide")
-                     if claim.category in {"当前进度", "当前章节"}), None,
+                     if claim.category == PROGRESS), None,
                 )
                 if not progress:
                     continue
                 category, value = progress.category, progress.value
         if category in literal_categories and category != PREFERENCE:
             continue
-        if category == "游戏版本" and (value not in quote or not re.search(r"\d+\.\d+", value)):
-            continue
         tag = None
         if category == HABIT and not habitual_minutes(value):
             continue
         if category == PREFERENCE:
-            if not re.search(r"喜欢|不爱|爱玩|偏[好爱]|讨厌|平常|平时|一向|通常|一直|长期|习惯|记住", sentence):
+            if not (HARD_EXCLUSION.search(quote)
+                    or re.search(r"喜欢|不爱|爱玩|偏[好爱]|讨厌|平常|平时|一向|通常|一直|长期|习惯|记住", sentence)):
                 continue
             parsed = preference_tags(value)
             if len(parsed) != 1:
                 continue
             tag, liked = next(iter(parsed.items()))
-            value = f"{'喜欢' if liked else '不喜欢'} {tag}"
+            stance = "喜欢" if liked else "明确排斥" if HARD_EXCLUSION.search(quote) else "不喜欢"
+            value = f"{stance} {tag}"
         key = (category, tag)
         if key in selected:
             if selected[key].review_only and selected[key].value != value:
@@ -248,12 +289,29 @@ def preference_tags(value, *, negative_default=False) -> dict[str, bool]:
     return result
 
 
-def habitual_minutes(value) -> int | None:
+def excluded_preference_tags(value) -> set[str]:
+    if not isinstance(value, str):
+        return set()
+    return {tag for segment in re.split(r"[；;。\n]+", value) if HARD_EXCLUSION.match(segment.strip())
+            for tag, liked in preference_tags(segment).items() if not liked}
+
+
+def habitual_range(value) -> tuple[int, int] | None:
+    if isinstance(value, str) and (match := HABIT_RANGE.fullmatch(value.strip())):
+        start = int(match[1]) * (60 if (match[2] or match[4]) == "小时" else 1)
+        end = int(match[3]) * (60 if match[4] == "小时" else 1)
+        if 1 <= start <= end <= 1440:
+            return start, end
     if isinstance(value, str) and (match := HABIT_PATTERN.fullmatch(value)):
         minutes = 30 if match[3] else int(match[1]) * (60 if match[2] == "小时" else 1)
         if 1 <= minutes <= 1440:
-            return minutes
+            return minutes, minutes
     return None
+
+
+def habitual_minutes(value) -> int | None:
+    duration = habitual_range(value)
+    return duration[1] if duration else None
 
 
 def claims_from_message(message: str, kind: str) -> list[PersonalClaim]:
@@ -272,7 +330,14 @@ def claims_from_message(message: str, kind: str) -> list[PersonalClaim]:
                 continue
             for claim in extract_clause(quote, kind):
                 key = (claim.category, claim.tag)
-                if key in claims and claims[key].value != claim.value:
+                if (previous := claims.get(key)) and previous.value != claim.value:
+                    if claim.category == PROGRESS and not (
+                        profile_parts(PROGRESS, previous.value).keys() & profile_parts(PROGRESS, claim.value).keys()
+                    ):
+                        claims[key] = PersonalClaim(PROGRESS, combine_profile_values(
+                            PROGRESS, PROGRESS, previous.value, claim.value,
+                        ), previous.quote + "\n" + claim.quote)
+                        continue
                     ambiguous.add(key)
                 claims[key] = claim
     return [claim for key, claim in claims.items() if key not in ambiguous][:8]
@@ -281,15 +346,18 @@ def claims_from_message(message: str, kind: str) -> list[PersonalClaim]:
 def extract_clause(quote: str, kind: str) -> list[PersonalClaim]:
     statement = re.sub(r"^(?:请)?(?:帮我)?记住[：:\s]*", "", quote)
     if kind == "recommendation":
-        if minutes := habitual_minutes(statement):
+        if (duration := habitual_range(statement)) and (statement != quote or re.search(r"通常|一般|平时|习惯", statement)):
+            first, last = duration
+            minutes = str(first) if first == last else f"{first}–{last}"
             return [PersonalClaim(HABIT, f"通常每次玩{minutes}分钟", quote)]
         prefix = PREFERENCE_PREFIX.match(statement)
         if not prefix or (
             prefix["stance"] in {"只玩", "不玩"} and not (prefix["habit"] or statement != quote)
         ):
             return []
+        negative = "明确排斥" if HARD_EXCLUSION.search(statement) else "不喜欢"
         return [
-            PersonalClaim(PREFERENCE, f"{'喜欢' if liked else '不喜欢'} {tag}", quote, tag)
+            PersonalClaim(PREFERENCE, f"{'喜欢' if liked else negative} {tag}", quote, tag)
             for tag, liked in preference_tags(statement).items() if tag in KNOWN_TAGS
         ]
     if local := LOCAL_PLAYSTYLE.match(statement):
@@ -304,6 +372,8 @@ def extract_clause(quote: str, kind: str) -> list[PersonalClaim]:
         return [PersonalClaim("游玩状态", status, quote)]
     for category, pattern in GAME_PATTERNS:
         if match := pattern.fullmatch(statement):
+            if category == "当前章节":
+                return [PersonalClaim(PROGRESS, {"chapter": match[1]}, quote)]
             value = "已" + match[1].removesuffix("了") if category == "当前进度" else match[1]
             return [PersonalClaim(category, value, quote)]
     return []

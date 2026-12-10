@@ -53,6 +53,10 @@ it("攻略沿用剧透范围并从回答打开带原话的画像提案，支持�
         events_url: `/api/v1/requests/guide-${requests.length}/events`,
       };
     } else if (path.endsWith("/messages")) payload = { items: messages };
+    else if (path === "/personal-info/profile") payload = { availability: "available", revision: 1, items: [{
+      item_id: "guide-defaults", category: "攻略帮助偏好",
+      value: { help_depth: "detailed", spoiler_scope: "current_game" }, locked: false, revision: 1,
+    }] };
     else if (path === "/personal-info/policies") payload = { items: [{ category: "*", mode: "review", revision: 1 }] };
     else if (path === "/personal-info/proposals" && !reviewed) payload = { items: [{
       proposal_id: profileNotice.proposal_id, target: "game", library_entry_id: game.id,
@@ -80,11 +84,14 @@ it("攻略沿用剧透范围并从回答打开带原话的画像提案，支持�
   await waitFor(() => expect(container.querySelector('[data-action="detail"][data-id="620"]')).toBeInTheDocument());
   fireEvent.click(container.querySelector('[data-action="detail"][data-id="620"]')!);
   fireEvent.click(container.querySelector('[data-action="guide"]')!);
-  const version = await screen.findByLabelText("游戏版本 · 可选");
-  const records = screen.getByRole("checkbox", { name: "使用这款游戏的已有个人记录" });
-  expect(records).not.toBeChecked();
-  fireEvent.input(version, { target: { value: "1.0" } });
-  fireEvent.click(records);
+  await screen.findByLabelText("游戏版本 · 可选");
+  expect(screen.getByRole("checkbox", { name: "使用这款游戏的已有个人记录" })).not.toBeChecked();
+  expect(screen.getByLabelText("帮助程度")).toHaveValue("具体步骤");
+  expect(screen.getByLabelText("剧透范围")).toHaveValue("仅讨论本题，不涉及后续");
+  fireEvent.change(screen.getByLabelText("帮助程度"), { target: { value: "给个方向" } });
+  fireEvent.change(screen.getByLabelText("剧透范围"), { target: { value: "当前进度以内" } });
+  fireEvent.input(screen.getByLabelText("游戏版本 · 可选"), { target: { value: "1.0" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "使用这款游戏的已有个人记录" }));
   fireEvent.input(screen.getByRole("textbox", { name: "攻略问题" }), { target: { value: "这一关能给个方向吗？" } });
   fireEvent.click(screen.getByRole("button", { name: "发送 ↑" }));
   await waitFor(() => expect(sources).toHaveLength(1));
@@ -129,7 +136,7 @@ it("攻略沿用剧透范围并从回答打开带原话的画像提案，支持�
   expect(await screen.findByText(/依据：我已经到达测试室/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "编辑后接受" }));
   expect(screen.getByLabelText("当前目标")).toHaveValue("练习动量");
-  fireEvent.input(screen.getByLabelText("当前进度"), { target: { value: "已到达第 15 号测试室" } });
+  fireEvent.input(screen.getByLabelText("当前进展"), { target: { value: "已到达第 15 号测试室" } });
   fireEvent.click(screen.getByRole("button", { name: "保存并接受" }));
   await screen.findByText("修改已保存并接受。");
 });

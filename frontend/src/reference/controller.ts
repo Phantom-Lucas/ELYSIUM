@@ -17,7 +17,8 @@ import { errorText } from "../utils";
 import { createReferenceView } from "./view.js";
 import type { ViewChat, ViewGame } from "./view.js";
 import fixtures from "./games.json";
-import { freeProfileCategory, personalInfoClient } from "./personal-info";
+import { personalInfoClient } from "./personal-info";
+import { freeProfileCategory, guideDepthLabels, guideSpoilerLabels, profileFormValue, profileParts } from "./profile-fields";
 import { enhanceLibraryUI, enhanceLibraryVisibility, readGameImage, renderGameMetadata } from "./library-ui";
 import { createPrivacyUI } from "./privacy-ui";
 import { enhancePersonalRecords, renderConversationPersonalInfo } from "./personal-record-ui";
@@ -29,7 +30,7 @@ import {
   renderLibraryAnalysis, renderRecommendationChat, renderRecommendationProgress,
 } from "./recommendation-ui";
 import type { LibraryAnalysis } from "./recommendation-ui";
-import { guideDepthLabels, renderGuideChat, renderGuideProgress } from "./guide-ui";
+import { renderGuideChat, renderGuideProgress } from "./guide-ui";
 
 /** Original HTML presentation, with service calls kept outside the templates. */
 export function mountReferenceApp(root: HTMLElement) {
@@ -521,6 +522,10 @@ export function mountReferenceApp(root: HTMLElement) {
     if (type === "guide" && capabilities?.modules.guide.available) {
       chat.useRecord = false;
       chat.background = "";
+      const defaults = Object.assign({}, ...view.prefs.filter((item) => item.category === "攻略帮助偏好")
+        .map((item) => profileParts(item.category, item.rawValue))) as Record<string, string>;
+      chat.depth = guideDepthLabels[defaults.help_depth as keyof typeof guideDepthLabels] || chat.depth;
+      chat.spoiler = guideSpoilerLabels[defaults.spoiler_scope as keyof typeof guideSpoilerLabels] || chat.spoiler;
     }
     return chat;
   }
@@ -602,6 +607,7 @@ export function mountReferenceApp(root: HTMLElement) {
     }
   }
   async function createChat(type: "rec" | "guide", gameId?: string) {
+    if (type === "guide") await personal.loadContext("profile").catch(() => {});
     const target = view.game(gameId || view.state.game);
     const value = await post<Chat>("/chat-sessions", {
       kind: type === "rec" ? "recommendation" : "guide",
@@ -623,6 +629,7 @@ export function mountReferenceApp(root: HTMLElement) {
           value.type === type && (type === "rec" || value.game === targetId),
       );
     if (!chat) {
+      if (type === "guide") await personal.loadContext("profile").catch(() => {});
       chat = draftChat(type, type === "guide" ? targetId : undefined);
       view.chats.push(chat);
     }
@@ -1452,10 +1459,9 @@ export function mountReferenceApp(root: HTMLElement) {
     }
     if (type === "item") {
       const category = String(data.get("category") || "").trim();
-      const detail = String(data.get("text") || "").trim();
       const value = category === freeProfileCategory
-        ? { title: String(data.get("noteTitle") || "").trim(), detail }
-        : detail;
+        ? { title: String(data.get("noteTitle") || "").trim(), detail: String(data.get("text") || "").trim() }
+        : profileFormValue(data, category);
       const saved = await personal.saveItem(form.dataset.target!, form.dataset.id!, category, value);
       if (!saved) return;
       view.state.edit = null;

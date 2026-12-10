@@ -11,14 +11,17 @@ from app.schemas import AgentEvent
 
 from .conftest import write
 from .test_guide import finish_turn, start_guide
-from .test_personal_records import context, set_policy
+from .test_personal_records import add, context, set_policy
 from .test_recommendation import ModelFixture, SearchFixture, enable_ai, wait_for
 
 
 @pytest.mark.parametrize(("kind", "message", "expected"), [
     ("recommendation", "我一直不喜欢回合制，今天也不想玩恐怖。", [("玩法偏好", "不喜欢 回合制")]),
-    ("recommendation", "我平时每次玩半小时。", [("游玩习惯", "通常每次玩30分钟")]),
-    ("recommendation", "我平时每次玩30分钟。", [("游玩习惯", "通常每次玩30分钟")]),
+    ("recommendation", "我明确排斥回合制。", [("玩法偏好", "明确排斥 回合制")]),
+    ("recommendation", "我平时每次玩半小时。", [("单次游玩时长", "通常每次玩30分钟")]),
+    ("recommendation", "我平时每次玩30分钟。", [("单次游玩时长", "通常每次玩30分钟")]),
+    ("recommendation", "我平时每次玩30到60分钟。", [("单次游玩时长", "通常每次玩30–60分钟")]),
+    ("recommendation", "今晚我能玩30到60分钟。", []),
     ("recommendation", "这次不想玩回合制。", []),
     ("recommendation", "只玩解谜。", []),
     ("recommendation", "如果以后我不喜欢回合制，再换口味。", []),
@@ -30,12 +33,37 @@ from .test_recommendation import ModelFixture, SearchFixture, enable_ai, wait_fo
     ("guide", "我朋友打过了。我还没有击败毁灭者。", []),
     ("guide", "我另一个存档已通关。", []),
     ("guide", "我已经通关了。", [("游玩状态", "已通关")]),
-    ("guide", "这款游戏里我更喜欢潜行。", [("玩法倾向", "喜欢 潜行")]),
+    ("guide", "这款游戏里我更喜欢潜行。", [("本作玩法倾向", "喜欢 潜行")]),
+    ("guide", "我已经打到第三章。", [("当前进度", {"chapter": "第三章"})]),
 ])
 def test_only_supported_explicit_player_statements_are_proposed(kind, message, expected):
     claims = claims_from_message(message, kind)
     assert [(claim.category, claim.value) for claim in claims] == expected
     assert all(claim.quote in message for claim in claims)
+
+
+def test_guide_uses_grouped_legacy_progress_environment_and_overridable_defaults(client, app, register):
+    enable_ai(client)
+    agent, entry, chat = start_guide(app, client, "Terraria", 105600)
+    add(client, entry, "困难模式", "当前章节")
+    add(client, entry, "已击败毁灭者", "当前进度")
+    add(client, entry, "1.4.4", "游戏版本")
+    add(client, entry, "多人", "游戏模式")
+    add(client, entry, {"difficulty": "专家", "mods": "灾厄"}, "游玩环境")
+    add(client, value={"help_depth": "detailed", "spoiler_scope": "current_game"}, category="攻略帮助偏好")
+
+    _, initial = finish_turn(client, chat, use_personal_record=True)
+    assert initial["status"] == "succeeded"
+    assert initial["result"]["guide"]["depth"] == "detailed"
+    assert initial["result"]["guide"]["spoiler_scope"] == "current_game"
+    data = agent.model.inputs[-1][1]
+    assert data["conditions"]["position"] == "困难模式 · 已击败毁灭者"
+    assert data["game_environment"] == {"version": "1.4.4", "mode": "多人", "difficulty": "专家", "mods": "灾厄"}
+
+    _, override = finish_turn(client, chat, use_personal_record=True, help_depth="hint", spoiler_scope="current_progress")
+    assert override["status"] == "succeeded"
+    assert override["result"]["guide"]["depth"] == "hint"
+    assert override["result"]["guide"]["spoiler_scope"] == "current_progress"
 
 
 def test_guide_profile_review_auto_apply_history_and_scope(client, app, register):
@@ -191,6 +219,11 @@ def test_recommendation_uses_reviewed_preferences_and_respects_this_turn(client,
     time_limit = recommend("推荐一款游戏。", available_minutes=30)
     assert [item["title"] for item in time_limit["candidates"]] == ["Quiet Explorer 1"]
     assert "习惯" not in time_limit["candidates"][0]["reason"]
+    recommend("我明确排斥回合制。")
+    excluded = recommend("推荐一款游戏。")
+    assert [item["title"] for item in excluded["candidates"]] == ["Quiet Explorer 2"]
+    forced_this_turn = recommend("这轮想玩回合制。", experience=["turn-based combat"])
+    assert forced_this_turn["candidates"][0]["title"] == "Quiet Explorer 1"
 
 
 def test_cancelled_turn_cannot_save_a_late_profile_update(client, app, register):

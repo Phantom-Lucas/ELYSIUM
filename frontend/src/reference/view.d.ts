@@ -4,6 +4,8 @@ import type { AgentResult, Candidate, PersonalUpdateNotice } from "../api/contra
 export interface ViewItem {
   id: string;
   category: string;
+  storedCategory?: string;
+  rawValue?: unknown;
   text: string;
   note?: { title: string; detail: string };
   locked: boolean;

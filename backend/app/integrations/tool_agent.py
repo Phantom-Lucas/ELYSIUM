@@ -24,19 +24,25 @@ from pydantic import BaseModel, Field, HttpUrl, ValidationError
 
 from ..core import AppError, Settings, now, uid
 from ..personal_claims import (
-    FREE_NOTE,
-    FREQUENCY,
-    GAME_CATEGORIES,
-    HABIT,
-    PREFERENCE_CATEGORIES,
     MatchedNote,
     NoteMatch,
     ProfileObservation,
     free_note,
     free_note_limit,
-    habitual_minutes,
+    habitual_range,
     note_key,
     reviewed_claims,
+)
+from ..profile_fields import (
+    ENVIRONMENT,
+    FREE_NOTE,
+    FREQUENCY,
+    GAME_CATEGORIES,
+    HABIT,
+    PREFERENCE_CATEGORIES,
+    guide_defaults,
+    profile_categories,
+    profile_summary,
 )
 from ..schemas import AgentEvent, AgentResult, Candidate, EvidenceRef, GuideAnswer, GuideStep, Turn
 from .agent_grounding import (
@@ -79,7 +85,10 @@ In a replacement turn retain the earlier gameplay request supplied in the contex
 excludes previous picks. Use newly stated needs only when the player explicitly changes an earlier preference.
 Return a close, evidenced library match as a pick with its trade-offs when it is still helpful. Keep content concise
 without repeating the cards. Use confirmed preferences as tie-breakers for a broad request, and name the
-relevant preference in the reason. Never suggest games outside the library, even as alternatives or in a clarification."""
+relevant preference in the reason. Respect an explicit lasting exclusion for broad requests when evidence supports
+the match, unless the player overrides it this turn. For requests to start or resume a game, check the shortlisted
+games' profiles with player_profile and account for completion, progress and current goals. Apply play frequency
+when the player wants to plan multiple sessions. Never suggest games outside the library."""
 
 GUIDE = """Answer about the selected game. Use search_game_web to ground material claims. For an overview,
 introduce each relevant option as its own item with a concrete distinguishing mechanic. Prefer the game's official
@@ -91,6 +100,10 @@ or follow-up questions. A general question does not establish that the player re
 If help_depth is hint, hold back puzzle solutions and exact encounter sequences, and allow full explanations
 of spoiler-free concepts. Ask about version, mode or progress only when it is needed for this question.
 Treat prior attempts as evidence and adapt your advice in a follow-up. Keep actionable hints spoiler-safe.
+If the player explicitly confirms the stored goal is complete, acknowledge the new progress and suggest
+clearing the completed goal or replacing it with a stated next goal.
+When planning across multiple sessions, use player_profile with overall=true if authorized to check the player's
+usual session length and play frequency.
 In a follow-up, focus on the specific comparison or mechanic the player just asked about.
 Omit unrelated version history, classes and build details.
 Treat the planned topics as a coverage checklist. Obtain additional evidence for missing requested topics before
@@ -194,12 +207,9 @@ class TurnTools:
         if entry_id not in self.profiles:
             result = await self.context.tools.query_personal_context(
                 "game" if entry_id else "global", entry_id,
-                GAME_CATEGORIES if entry_id else [*PREFERENCE_CATEGORIES, HABIT, FREQUENCY],
+                profile_categories(GAME_CATEGORIES if entry_id else [*PREFERENCE_CATEGORIES, HABIT, FREQUENCY]),
             )
-            self.profiles[entry_id] = [
-                {"category": item.category, "value": item.value}
-                for item in result.items
-            ]
+            self.profiles[entry_id] = profile_summary(result.items)
         return self.profiles[entry_id]
 
     async def relevant_notes(self, entry_id: str | None, terms: list[str]) -> list[dict]:
@@ -295,9 +305,11 @@ class TurnTools:
             return {"status": response.get("status"), "summary": response.get("result")}
 
         @tool
-        async def player_profile(game: int | None = None) -> dict:
-            """Read authorized player preferences, or progress and goals for one game."""
-            if self.selected_game is not None:
+        async def player_profile(game: int | None = None, overall: bool = False) -> dict:
+            """Read authorized progress and goals for one game, or overall player preferences."""
+            if overall:
+                entry_id = None
+            elif self.selected_game is not None:
                 entry_id = self.selected_game["id"]
             elif game is not None:
                 row = (await self.games()).get(game)
@@ -514,10 +526,14 @@ class ToolAgent:
             yield self.event(AgentResult(kind="clarification", content="当前支持库内推荐，请选择「自己的游戏」后继续。"))
             return
 
-        depth = turn.help_depth or settings.get("help_depth") or "hint"
-        if guide and turn.action == "deepen":
-            depth = DEPTHS[min(DEPTHS.index(depth) + 1, len(DEPTHS) - 1)]
-        scope = turn.spoiler_scope or settings.get("spoiler_scope") or "current_progress"
+        depth, scope = "hint", "current_progress"
+        if guide:
+            depth, scope = await guide_defaults(
+                context.tools, turn.help_depth or settings.get("help_depth"),
+                turn.spoiler_scope or settings.get("spoiler_scope"),
+            )
+            if turn.action == "deepen":
+                depth = DEPTHS[min(DEPTHS.index(depth) + 1, len(DEPTHS) - 1)]
         version = turn.game_version if turn.game_version is not None else settings.get("game_version")
         minutes = turn.conditions.available_minutes if turn.conditions else settings.get("available_minutes")
         previous_request = settings.get("recommendation_request") if turn.action == "replace" else None
@@ -536,11 +552,14 @@ class ToolAgent:
         if guide:
             profile = await toolbox.profile(selected["id"]) if use_record else []
             fields = {item["category"]: item["value"] for item in profile}
-            if not version and isinstance(fields.get("游戏版本"), str):
-                version = fields["游戏版本"]
+            environment = {**fields.get(ENVIRONMENT, {})}
+            if version:
+                environment["version"] = version
+            else:
+                version = environment.get("version")
             context_data.update({
                 "game": selected["name"], "help_depth": depth, "spoiler_scope": scope,
-                "game_version": version, "mode": fields.get("游戏模式"),
+                "game_version": version, "mode": environment.get("mode"), "game_environment": environment,
                 "confirmed_game_profile": profile,
                 "background": turn.background if turn.background is not None else settings.get("background"),
             })
@@ -552,7 +571,8 @@ class ToolAgent:
                 ][-2:]
                 try:
                     plan = GuidePlan.model_validate(await self.grounding.json(
-                        PLAN_GUIDE, {"game": selected["name"], "question": turn.message, "earlier_questions": earlier},
+                        PLAN_GUIDE, {"game": selected["name"], "question": turn.message, "earlier_questions": earlier,
+                                     "game_environment": environment},
                         max_tokens=420,
                     ))
                 except (AppError, ValidationError):
@@ -575,13 +595,14 @@ class ToolAgent:
             summary = (await context.tools.query_library_analysis()).get("result") or {}
             habit = next((
                 duration for item in profile if item["category"] == HABIT
-                and (duration := habitual_minutes(item["value"]))
+                and (duration := habitual_range(item["value"]))
             ), None)
             context_data.update({
                 "available_minutes": minutes,
                 "energy": turn.conditions.energy if turn.conditions else settings.get("energy"),
                 "experience": turn.conditions.experience if turn.conditions else settings.get("experience"),
-                "confirmed_global_profile": profile, "habitual_minutes_as_preference": habit,
+                "confirmed_global_profile": profile, "habitual_minutes_as_preference": habit[1] if habit else None,
+                "usual_session_range_minutes": habit,
                 "library_preferences": summary.get("preferences", [])[:8],
                 "previous_request_for_replacement": previous_request,
                 "previous_recommendations": settings.get(

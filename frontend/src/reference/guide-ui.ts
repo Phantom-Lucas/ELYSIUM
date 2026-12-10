@@ -1,4 +1,5 @@
 import { consentControl } from "./recommendation-ui";
+import { guideDepthLabels } from "./profile-fields";
 import type { ViewChat } from "./view.js";
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, content: string, className?: string) {
@@ -15,7 +16,6 @@ function action(text: string, name: string) {
   return control;
 }
 
-export const guideDepthLabels = { hint: "给个方向", detailed: "具体步骤", solution: "直接解答" };
 const scopeLabels = {
   current_progress: "当前进度以内",
   current_game: "仅讨论本题",

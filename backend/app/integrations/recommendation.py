@@ -14,7 +14,15 @@ from pydantic import BaseModel, Field, HttpUrl, ValidationError
 
 from ..core import AppError, Settings, now, uid
 from ..library_analysis import tags_from
-from ..personal_claims import HABIT, PREFERENCE_CATEGORIES, canonical_tags, habitual_minutes, preference_tags
+from ..personal_claims import canonical_tags, excluded_preference_tags, habitual_minutes, preference_tags
+from ..profile_fields import (
+    HABIT,
+    PREFERENCE_CATEGORIES,
+    PROGRESS,
+    profile_categories,
+    profile_summary,
+    progress_text,
+)
 from ..schemas import AgentEvent, AgentResult, Candidate, EvidenceRef, RecommendationConditions, Turn
 from .contracts import ExecutionContext
 from .recommendation_clients import RecommendationModel, TavilySearch
@@ -318,7 +326,7 @@ class RecommendationAgent:
     async def shortlist(self, state: RecommendationState):
         intent, tools = state["intent"], state["context"].tools
         analysis = await tools.query_library_analysis()
-        profile = await tools.query_personal_context("global", None, [*PREFERENCE_CATEGORIES, HABIT])
+        profile = await tools.query_personal_context("global", None, profile_categories([*PREFERENCE_CATEGORIES, HABIT]))
         games = await tools.list_recommendation_candidates()
         summary = analysis.get("result") or {}
         preference = {}
@@ -326,13 +334,15 @@ class RecommendationAgent:
             for tag in canonical_tags([item["tag"]]):
                 preference[tag] = max(preference.get(tag, 0), item["weight"])
         explicit_preferences = {}
+        explicit_exclusions = set()
         habit = None
-        for item in profile.items:
-            if item.category == HABIT:
-                habit = habitual_minutes(item.value) or habit
+        for item in profile_summary(profile.items):
+            if item["category"] == HABIT:
+                habit = habitual_minutes(item["value"]) or habit
             else:
+                explicit_exclusions.update(excluded_preference_tags(item["value"]))
                 explicit_preferences.update(preference_tags(
-                    item.value, negative_default=item.category == "不喜欢的玩法",
+                    item["value"], negative_default=item["category"] == "不喜欢的玩法",
                 ))
         excluded = set(state["context"].task_state.get("excluded_game_refs", []))
         emit(
@@ -344,9 +354,10 @@ class RecommendationAgent:
             emit("gameplay", f"正在寻找支持「{intent.required_gameplay}」的库内候选")
             catalog = await self.search_sources(f"Steam games {intent.search_terms}") or []
         pool = []
+        avoid = set(intent.avoid) | (explicit_exclusions - set(intent.experience))
         for game in games:
             tags = set(canonical_tags(game["tags"] + game["estimate"].get("tags", [])))
-            if game["game_ref"] in excluded or tags.intersection(intent.avoid):
+            if game["game_ref"] in excluded or tags.intersection(avoid):
                 continue
             description = official_description(game)
             matches = sorted(tags.intersection(intent.experience) | description_matches(description, intent.experience))
@@ -531,15 +542,11 @@ class RecommendationAgent:
             profile = await context.tools.query_personal_context(
                 "game",
                 game["entry_id"],
-                ["游玩状态", "当前章节", "当前进度", "当前目标"],
+                profile_categories(["游玩状态", PROGRESS, "当前目标"]),
             )
-            records = {item.category: item.value for item in profile.items if isinstance(item.value, str)}
+            records = {item["category"]: item["value"] for item in profile_summary(profile.items)}
             progress = records.get("游玩状态", "")
-            position = next(
-                (item.value for item in reversed(profile.items)
-                 if item.category in {"当前章节", "当前进度"} and isinstance(item.value, str)),
-                None,
-            )
+            position = progress_text(records.get(PROGRESS))
             game["current_goal"] = (records.get("当前目标") or position) if progress == "游玩中" or position else None
             if intent.resume and progress in {"已通关", "已搁置", "弃坑", "未开始"}:
                 game["score"] -= 4

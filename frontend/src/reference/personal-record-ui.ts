@@ -1,7 +1,8 @@
 import type { ReferenceView, ViewChat } from "./view.js";
+import { personalValueText, readFreeProfileNote } from "./personal-info";
 import {
-  freeProfileCategory, gameProfileFields, overallProfileFields, personalValueText, readFreeProfileNote,
-} from "./personal-info";
+  canonicalProfileCategory, freeProfileCategory, gameProfileFields, overallProfileFields, profileFieldInputs,
+} from "./profile-fields";
 
 function personalAction(label: string, action: string) {
   const button = document.createElement("button");
@@ -66,10 +67,14 @@ export function enhancePersonalRecords(root: HTMLElement, view: ReferenceView, a
   }
   const editor = root.querySelector<HTMLFormElement>('form[data-form="proposal"]');
   const operations = view.proposals.find((proposal) => proposal.id === editor?.dataset.id)?.raw?.operations;
-  if (editor && operations?.length === 1 && operations[0].category === freeProfileCategory) {
-    const note = readFreeProfileNote(operations[0].after);
+  if (editor && operations?.length === 1) {
+    const category = operations[0].category || "";
+    const note = category === freeProfileCategory ? readFreeProfileNote(operations[0].after) : undefined;
     const input = editor.querySelector<HTMLTextAreaElement>('textarea[name="text"]');
-    if (note && input) {
+    const structured = profileFieldInputs(category, category, operations[0].after);
+    if (structured) {
+      input?.closest("label")?.replaceWith(structured);
+    } else if (note && input) {
       input.value = note.detail;
       input.maxLength = 240;
     }
@@ -78,11 +83,20 @@ export function enhancePersonalRecords(root: HTMLElement, view: ReferenceView, a
     editor.querySelector('textarea[name="text"]')?.closest("label")?.remove();
     const fields = document.createDocumentFragment();
     for (const operation of operations) {
+      const category = operation.category || "个人信息";
       const label = document.createElement("label");
-      label.textContent = operation.category || "个人信息";
+      label.textContent = canonicalProfileCategory(category);
       if (operation.op === "remove") {
-        label.textContent += ` · 移除「${personalValueText(operation.before)}」`;
+        label.textContent += ` · 移除「${personalValueText(operation.before, category)}」`;
       } else {
+        const structured = profileFieldInputs(category, category, operation.after, operation.operation_id);
+        if (structured) {
+          const heading = document.createElement("p");
+          heading.textContent = label.textContent;
+          structured.prepend(heading);
+          fields.append(structured);
+          continue;
+        }
         const input = document.createElement("textarea");
         input.name = operation.operation_id;
         input.required = true;
@@ -104,7 +118,7 @@ export function enhancePersonalRecords(root: HTMLElement, view: ReferenceView, a
       const actions = document.createElement("div");
       actions.className = "el-actions";
       actions.dataset.extension = "record-shortcuts";
-      for (const [label, category] of [["记录状态", "游玩状态"], ["记录章节", "当前章节"], ["记录进度", "当前进度"], ["记录目标", "当前目标"]]) {
+      for (const [label, category] of [["记录状态", "游玩状态"], ["记录进度", "当前进度"], ["记录目标", "当前目标"], ["记录环境", "游玩环境"]]) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "el-quiet cursor-interaction";
@@ -141,7 +155,9 @@ export function enhancePersonalRecords(root: HTMLElement, view: ReferenceView, a
     title.maxLength = 32;
     title.value = current?.note?.title || "";
     titleLabel.append(title);
-    text.closest("label")?.before(titleLabel);
+    const textLabel = text.closest("label");
+    const extra = document.createElement("div");
+    textLabel?.before(titleLabel, extra);
     if (current?.note) text.value = current.note.detail;
 
     const help = document.createElement("p");
@@ -150,6 +166,13 @@ export function enhancePersonalRecords(root: HTMLElement, view: ReferenceView, a
     form.prepend(help);
     function updateFields() {
       const isFree = category.value === freeProfileCategory;
+      const storedValue = current?.category === category.value ? current.rawValue : undefined;
+      const structured = profileFieldInputs(category.value, current?.storedCategory || category.value, storedValue);
+      extra.replaceChildren(...(structured ? [structured] : []));
+      extra.hidden = !structured;
+      if (textLabel) textLabel.hidden = Boolean(structured);
+      text.disabled = Boolean(structured);
+      text.required = !structured;
       titleLabel.hidden = title.disabled = !isFree;
       title.required = isFree;
       text.maxLength = isFree ? 240 : 8000;
@@ -157,8 +180,8 @@ export function enhancePersonalRecords(root: HTMLElement, view: ReferenceView, a
       help.textContent = isFree
         ? `已使用 ${used}/${global ? 5 : 3} 条。用一两句话记录预设字段未涵盖的长期偏好或约束。`
         : global
-          ? "例如「喜欢解谜」「通常每次玩 30 分钟」或「每周玩两次」。"
-          : "状态可填「游玩中」等。也可以维护这款游戏的章节、进度、目标、版本、模式和玩法倾向。";
+          ? "单次游玩时长可填范围，如「通常每次玩30–60分钟」。攻略帮助偏好会用于新聊天。"
+          : "当前进度可记录章节和已完成的关键节点。游玩环境可补充版本、难度、模式和模组。";
     }
     category.addEventListener("change", updateFields);
     updateFields();
