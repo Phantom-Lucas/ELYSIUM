@@ -58,6 +58,8 @@ python scripts/compare_agents.py --snapshot backend/.venv/agent-search-snapshot.
 python scripts/evaluate_game_assistant.py --snapshot backend/.venv/native-agent-snapshot.json
 ```
 
+[阶段三 PoC 提交说明](docs/课程提交文件/阶段三/README.md)汇总了评估方案、实验题库和逐题记录表。上面的脚本只覆盖部分场景，完整实验步骤见[执行说明](docs/PoC实验设计/README.md)。
+
 ## 玩家画像
 
 在推荐或攻略页打开「画像设置」，可以选择自己管理、审核后更新、AI 管理，或按类别分别授权。第一次体验可选「审核后更新」。在推荐中输入「我一直不喜欢回合制，给我推荐一款游戏」，回复会带上修改建议。核对原话并接受后，后续推荐会降低回合制候选的优先级。当次输入的玩法和时间条件优先，平时的单次游玩时长只在时长有依据时参与排序。
