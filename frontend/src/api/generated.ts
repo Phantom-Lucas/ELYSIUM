@@ -1071,6 +1071,8 @@ export interface components {
              * @default false
              */
             partial: boolean;
+            /** Partial Reason */
+            partial_reason?: string | null;
         };
         /** GuideStep */
         GuideStep: {

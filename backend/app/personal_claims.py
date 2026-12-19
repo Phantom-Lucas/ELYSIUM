@@ -71,6 +71,10 @@ NON_DURABLE = re.compile(
     r"我朋友|别人|另一个存档|新存档|旧存档|另一个角色|另一个号"
 )
 CONDITIONAL = re.compile(r"如果|假如|假设|万一|要是|等我|我朋友|别人|另[一个]|新存档|旧存档")
+OTHER_PLAYER = re.compile(r"我(?:的)?(?:室友|同学|同事|队友|朋友|家人|兄弟|妹妹|姐姐|弟弟|哥哥)")
+PRIVATE_REASON = re.compile(r"[，,]\s*(?:方便|便于|因为|由于|为了|以便|这样我|原因是)")
+PRIVATE_DETAIL = re.compile(r"家人|父母|孩子|照顾|病情|病史|诊断|手机号|身份证|住址")
+PLAYTHROUGH = re.compile(r"(?:我|本人)(?:这局|这次|这把)(?:玩(?:的)?|选(?:择)?(?:的)?|用(?:的)?)?(?:是|为|了)?[\w· -]{1,16}难度")
 RETRACTION = re.compile(r"才怪|开玩笑|说错了|说反了|只是(?:在)?举例|其实还?没|并没有")
 DO_NOT_RECORD = re.compile(r"(?:别|不要|请勿|不用|不必)(?:再)?(?:记录|记住|存入画像|写进画像)")
 PROFILE_FOLLOWUP = re.compile(
@@ -150,6 +154,10 @@ def observation_statement(sentence: str, quote: str) -> str:
     """Separate a factual prefix from a subsequent recommendation or guidance request."""
     quote_end = sentence.index(quote) + len(quote.rstrip("，, \t"))
     clause_end, *following = re.split(r"[，,]", sentence[quote_end:], maxsplit=2)
+    # Drop a separate temporary request, never a qualification preceding the quote.
+    if (following and re.match(r"^\s*(?:但是?|不过|而)?(?:今天|今晚|这次|本轮)", following[0])
+            and not re.search(r"[?？]|是不是|还是|吗[。！]?$", sentence[quote_end:])):
+        return sentence[: quote_end + len(clause_end)].strip()
     if len(following) == 2 and TURN_SPECIFIC.search(following[0]):
         following = following[1:]
     if following and PROFILE_FOLLOWUP.search(following[0].strip()):
@@ -178,10 +186,15 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
             continue
         sentence = next((part.strip() for part in re.findall(r"[^。！？!?；;\n]+[。！？!?]?", message)
                          if quote and quote in part), "")
-        if not sentence or category not in allowed or RETRACTION.search(sentence):
+        if not sentence or category not in allowed or RETRACTION.search(sentence) or OTHER_PLAYER.search(sentence):
             continue
         # Keep earlier qualifications and check the whole sentence for retractions or quoted speech.
         statement = observation_statement(sentence, quote) if item.intent == "upsert" else sentence
+        if (category == ENVIRONMENT and item.intent == "upsert" and isinstance(value, dict)
+                and value.keys() == {"difficulty"} and PLAYTHROUGH.search(quote)
+                and not re.search(r"想|准备|打算|计划|尝试|换成|试试|不是|不玩|别的存档|将要|要玩|要选|会玩|不选|没选", statement)):
+            # Only an asserted environment of this playthrough, still subject to mandatory review.
+            statement = re.sub(r"这局|这次|这把", "", statement, count=1)
         if (
             statement.rstrip("。！!").endswith(("?", "？", "吗", "么", "如何", "该怎么办"))
             or NON_DURABLE.search(statement)
@@ -211,6 +224,14 @@ def reviewed_claims(message: str, kind: str, observations: object) -> list[Perso
         if not value or isinstance(value, str) and value in {"未说明", "未知", "不确定", "未提供", "无", "不详", "暂无"}:
             continue
         if category == FREE_NOTE:
+            if not isinstance(value, str):
+                continue
+            quote = PRIVATE_REASON.split(quote, 1)[0].strip()
+            value = PRIVATE_REASON.split(value, 1)[0].strip()
+            if len(quote) < 4 or PRIVATE_DETAIL.search(item.title + value + quote):
+                continue
+            if item.note_match and PRIVATE_DETAIL.search(item.note_match.detail):
+                continue
             note = free_note({"title": item.title, "detail": value})
             if not note or not re.search(r"记住|以后|长期|一直|通常|平时|习惯|每[次周天晚局]|从[来不]|只会|只能", quote):
                 continue
@@ -345,7 +366,7 @@ def claims_from_message(message: str, kind: str) -> list[PersonalClaim]:
         clauses = re.split(r"[，,]", sentence)
         for part in clauses:
             quote = part.strip()
-            if CONDITIONAL.search(quote):
+            if CONDITIONAL.search(quote) or OTHER_PLAYER.search(quote):
                 break
             if not quote or NON_DURABLE.search(quote) or UNCERTAIN_TAIL.search(quote) or quote.endswith(("?", "？")):
                 continue

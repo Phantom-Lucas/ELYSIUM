@@ -97,7 +97,7 @@ export function renderGuideChat(root: HTMLElement, chat: ViewChat, consent: bool
       element("p", labels.join(" · "), "el-muted el-small"),
       steps,
     );
-    if (guide.partial) block.append(element("p", "还有部分细节有待确认。", "el-note"));
+    if (guide.partial) block.append(element("p", guide.partial_reason || "还有部分细节有待确认。", "el-note"));
     if (!overview && index === chat.messages.length - 1 && !chat.pending) {
       const controls = element("div", "", "el-actions");
       if (guide.depth !== "solution") controls.append(action("再具体一点", "deeper"));

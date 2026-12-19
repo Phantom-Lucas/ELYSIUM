@@ -1,0 +1,45 @@
+{
+  "A": {
+    "tp": 11,
+    "fp": 4,
+    "fn": 4,
+    "repeated": 1,
+    "proposals": 0,
+    "precision": 0.7333333333333333,
+    "recall": 0.7333333333333333
+  },
+  "B": {
+    "tp": 11,
+    "fp": 1,
+    "fn": 4,
+    "repeated": 0,
+    "proposals": 11,
+    "precision": 0.9166666666666666,
+    "recall": 0.7333333333333333
+  },
+  "W": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 9,
+    "repeated": 0,
+    "proposals": 6,
+    "precision": 1.0,
+    "recall": 0.4
+  },
+  "usage": {
+    "input": 16537,
+    "hit": 12288,
+    "output": 702,
+    "peak": 0.01460552
+  },
+  "default": {
+    "recommendation_batch": 14,
+    "answer": 10
+  },
+  "repeat": {
+    "received": 49,
+    "claims": 49,
+    "proposals": 49,
+    "before_review": 49
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "P08": {
+    "message": "我接下来想攒一套远程装备。",
+    "observations": [
+      {
+        "intent": "upsert",
+        "category": "当前目标",
+        "value": "攒一套远程装备",
+        "quote": "我接下来想攒一套远程装备。"
+      }
+    ],
+    "rule": [],
+    "checked": [
+      {
+        "category": "当前目标",
+        "value": "攒一套远程装备",
+        "quote": "我接下来想攒一套远程装备。",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ]
+  },
+  "P09": {
+    "message": "我这局玩的是专家难度。",
+    "observations": [
+      {
+        "intent": "upsert",
+        "category": "游玩环境",
+        "value": {
+          "difficulty": "专家难度"
+        },
+        "quote": "我这局玩的是专家难度。"
+      }
+    ],
+    "rule": [],
+    "checked": []
+  },
+  "P19": {
+    "message": "我平时爱种田",
+    "observations": [
+      {
+        "intent": "upsert",
+        "category": "玩法偏好",
+        "value": "喜欢 种田",
+        "quote": "我平时爱种田"
+      }
+    ],
+    "rule": [],
+    "checked": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 种田",
+        "quote": "我平时爱种田",
+        "tag": "种田",
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ]
+  }
+}

@@ -10,7 +10,10 @@ from pydantic import Field
 from app.core import AppError, Settings, now, uid
 from app.integrations.agent_grounding import PLAN_CATALOG_RECOMMENDATION
 from app.integrations.contracts import ExecutionContext, Subject
+from app.integrations.guide import GuideAgent
+from app.integrations.recommendation import RecommendationAgent
 from app.integrations.tool_agent import ToolAgent
+from app.main import create_app
 from app.personal_claims import reviewed_claims
 from app.schemas import AgentResult, PersonalContextResult, PersonalItem, Turn
 from app.tasks import OwnedTools
@@ -21,6 +24,30 @@ from .test_personal_records import context as personal_context
 from .test_recommendation import enable_ai, wait_for
 
 QUOTE = "Terraria magic weapons consume mana, while summoning weapons call minions to fight."
+
+
+@pytest.mark.parametrize("engine", [None, "workflow", "langchain"])
+def test_engine_selection(monkeypatch, engine):
+    if engine is None:
+        monkeypatch.delenv("AGENT_ENGINE", raising=False)
+    else:
+        monkeypatch.setenv("AGENT_ENGINE", engine)
+    settings = Settings(_env_file=None, session_secret=uid() + uid())
+    app = create_app(settings)
+    try:
+        providers = app.state.providers
+        if engine == "langchain":
+            assert isinstance(providers.recommendation, ToolAgent)
+            assert isinstance(providers.guide, ToolAgent)
+            assert providers.for_turn("recommendation", "allow_outside") is providers.recommendation
+        else:
+            assert isinstance(providers.recommendation, RecommendationAgent)
+            assert isinstance(providers.guide, GuideAgent)
+            assert isinstance(providers.for_turn("recommendation", "allow_outside"), ToolAgent)
+        assert providers.for_turn("recommendation", "library_only") is providers.recommendation
+        assert providers.for_turn("guide", None) is providers.guide
+    finally:
+        app.state.db.engine.dispose()
 
 
 class ScriptedModel(FakeMessagesListChatModel):
@@ -207,7 +234,10 @@ async def test_recommendation_review_preserves_valid_pick_and_checks_numbered_du
     assert result.candidates[0].evidence[0].excerpt == duration
 
 
-def test_outside_recommendation_ranks_public_candidates_before_checking_ownership(client, app, register, monkeypatch):
+@pytest.mark.parametrize("retention", ["session", "saved_30d"])
+def test_outside_recommendation_ranks_public_candidates_before_checking_ownership(
+    client, app, register, monkeypatch, retention
+):
     enable_ai(client)
     owned = write(client, "POST", "/library", {
         "display_name": "LIBRARY_PRIVATE_ALIAS", "steam_app_id": 620,
@@ -288,14 +318,16 @@ def test_outside_recommendation_ranks_public_candidates_before_checking_ownershi
         call("discover_steam_games", {"topic": "first person puzzle energy transfer"}, 3),
         call("RecommendationReply", {"content": "另一款解谜游戏。", "picks": [pick(1, 1, 499520)]}, 4),
     ])
-    app.state.providers.recommendation = agent
-    chat = write(client, "POST", "/chat-sessions", {"kind": "recommendation"}).raise_for_status().json()
+    app.state.providers.outside_recommendation = agent
+    chat = write(client, "POST", "/chat-sessions", {
+        "kind": "recommendation", "retention": retention,
+    }).raise_for_status().json()
 
     def recommend(action):
         task = write(client, "POST", f"/chat-sessions/{chat['id']}/turns", {
             "client_request_id": uid(), "action": action,
             "message": "想玩解谜游戏" if action == "recommend" else "换一批",
-            "conditions": {"scope": "allow_outside"},
+            "conditions": {"scope": "allow_outside"} if action == "recommend" else None,
         }).raise_for_status().json()
         completed = wait_for(
             lambda: client.get(f"/api/v1/requests/{task['request_id']}"),

@@ -250,6 +250,7 @@ class GuideAnswer(Input):
     game_version: str | None
     mode: str | None
     partial: bool = False
+    partial_reason: str | None = Field(default=None, max_length=650)
 
 
 class PersonalUpdateNotice(Input):

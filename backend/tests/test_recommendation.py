@@ -334,11 +334,11 @@ def test_specific_gameplay_requires_evidence_even_when_history_favors_other_game
         db.commit()
     chat = write(client, "POST", "/chat-sessions", {"kind": "recommendation"}).raise_for_status().json()
 
-    def turn(**conditions):
+    def turn(extra="", **conditions):
         task = write(client, "POST", f"/chat-sessions/{chat['id']}/turns", {
             "client_request_id": str(uuid4()), "action": "recommend", "conditions": conditions,
             "message": "我最近有点想玩经营类的游戏，就是可以让小人们自己动，我只负责指挥，"
-                       "我大概一次能玩一个小时左右，希望能多次的玩",
+                       "我大概一次能玩一个小时左右，希望能多次的玩" + extra,
         }).raise_for_status().json()
         return wait_for(
             lambda: client.get(f"/api/v1/requests/{task['request_id']}"),
@@ -352,8 +352,12 @@ def test_specific_gameplay_requires_evidence_even_when_history_favors_other_game
     assert "指挥会自主执行任务" in option["reason"] and "跨多次游玩" in option["reason"]
     assert "单局用时尚未核实" in option["limitations"]
     assert {item["excerpt"] for item in option["evidence"]} == {gameplay_quote, save_quote}
-    assert turn(available_minutes=60)["kind"] == "clarification"
+    limited = turn(available_minutes=60)
+    assert limited["candidates"][0]["fit"] == "partial"
+    assert "60 分钟" in limited["candidates"][0]["limitations"][0]
+    assert limited["state_patch"] == {}
     queue = client.get("/api/v1/suggested-queue").json()
+    assert turn("，不要备选", available_minutes=60)["kind"] == "clarification"
     agent.search.matching_evidence = False
     missing = turn()
     assert missing["kind"] == "clarification" and mechanic in missing["content"]

@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     recommendation_model_api_key: str = ""
     recommendation_model: str = ""
     tavily_api_key: str = ""
-    agent_engine: Literal["workflow", "langchain"] = "langchain"
+    agent_engine: Literal["workflow", "langchain"] = "workflow"
     library_analysis_refresh_days: int = 7
     chat_retention_days: int = 30
     log_retention_days: int = 30

@@ -1,0 +1,170 @@
+{
+  "workspace": {
+    "files": {
+      "backend/app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "backend/app/accounts.py": "731e7ee795acde31ac457f3947080d85ec4a4a3aedb6db546da827b31d28db71",
+      "backend/app/conversations.py": "a4c939d08e667b20703e37e82ee23ab75b21d6c3524ed5a0f312f94acdf59152",
+      "backend/app/core.py": "21de5c4522652d0b8322b340f1bb82d352d695355da558c7b59510328cab5fbe",
+      "backend/app/game_metadata.py": "9f007f2666dd1332355e1eb085619db770c96aed64b8b07fdbee048f9d3ccb51",
+      "backend/app/game_metadata_routes.py": "65a877c3f9eec7722a46a1597910d35e2cb1ad4ac97b462428324a719966968f",
+      "backend/app/integrations/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "backend/app/integrations/agent_grounding.py": "db89c238ab25b1b470eb8de26a8d37cdacd60d710854ea8cd0371d500fbb790c",
+      "backend/app/integrations/agent_policy.py": "fd4627f4844280dc84706b5b28b88f9fb2e0080a6c9cb4e5bf41bc7a3fe02dc2",
+      "backend/app/integrations/contracts.py": "7ad740c90780a9c1d6d71280529376cfa32f878071f4660550a798384154b779",
+      "backend/app/integrations/guide.py": "110eb177cbf30d44ebca6b07e49af223e2f12642b62208044a424e2cb43cc86a",
+      "backend/app/integrations/recommendation.py": "79bbb48fa2c36db8ec1f42ad59e40eec0f2ea1482c3c191a142afb8fcbf96d5f",
+      "backend/app/integrations/recommendation_clients.py": "d1049777f5eac30bba6c81c436f137d7dcfbe25b8f271f7daac1b5686d0807d3",
+      "backend/app/integrations/recommendation_presentation.py": "b0a78e17dba743ca28bfe3d542b0f26d2312d2dd81c510131a7c6a6b7650c1da",
+      "backend/app/integrations/tool_agent.py": "0aeda87586ff3cec8f4aa5c9e195d8e9f1259b5376538fe4cdea04d31b60056a",
+      "backend/app/integrations/unimplemented.py": "d441d63ef6cdbfa09d332f3b541e1dc7939d8a4db7d4c173a92eea5814cd7795",
+      "backend/app/library.py": "77a36c8e4d2005bf28e6204fba8dd8181244ec897ce42ef9506814c6d071bd94",
+      "backend/app/library_analysis.py": "9ac4b9a77f478d3595db1a8e31a3ede3be74d392dee2cb2c74ab523fd3b0d3c4",
+      "backend/app/library_analysis_routes.py": "362eb9f3d03be47aa336bc69e18f66cfeb20cf403804fe1cd256b2ecfe0f479b",
+      "backend/app/main.py": "8e32a11d32797be74d479a726de75461f11d625eb93f3fa8688d19f9d585a9c1",
+      "backend/app/models.py": "135b32bfd7250d1f13cc53f748a5a1942b3e3cbaa177888e39a0b60c5077034c",
+      "backend/app/observability.py": "c14f63ff5ffeb123881a0fff9c4e287e4f3909b15db5d8569131838bbb9d595f",
+      "backend/app/personal_claims.py": "a0559ec58b3958284afcd23ce1ee4d1724de503a5518ae6870c3f52aec88c17d",
+      "backend/app/personal_info.py": "7963d8e8d0c356054bd51abd083ceb45ddb836900bc3998ba2d29ca5e17d5643",
+      "backend/app/personal_records.py": "8279cdd3de11ec6922a92c106be0005c4881e3573a5adc1fb55625d5a2ed2ad1",
+      "backend/app/privacy.py": "6fc110d592e8450d9675b8edc7a855ce7ac5ab227a8202ac06a0ced82a7e15c8",
+      "backend/app/profile_fields.py": "164b8df3887bfca22e0839babee9d980cdb6961447eba55bb352f7ee22da6e9a",
+      "backend/app/schemas.py": "df617506e2786e80fcc6c65578cb2df47579a9d884a2b40eedd8481ecaa155d3",
+      "backend/app/security.py": "8598e67a0caa6d6eb8fdda539c66612128d5931fdb2881446e0a17d6c8911496",
+      "backend/app/steam.py": "6a0f46bc0b41d706288b365eab46cad998b1214008b1a592d268954fccf205cb",
+      "backend/app/steam_credentials.py": "dbf499f2e6d95abe9fd9fe0998e7cee213db6dfac7015964923471ce6f45e213",
+      "backend/app/steam_routes.py": "8a3b5311cfa4b8a9a58f8cb89864b00a8c3aab12fbe51bf11e1f17dec106d1fa",
+      "backend/app/tasks.py": "509b506c163cbce5da5eda94c7d1fd7be94ff00fcd16bf9f3bab4a910459f450",
+      "docs/PoC实验设计/对话交接/02-攻略回放输入.jsonl": "022ea78579c1ac82dea65f3d348e24f6d1a8cb887c83f93bc4c0733fdb5ec847",
+      "docs/PoC实验设计/实测-20261217/检索快照.json": "5bbd1d82ec42c71bd5676504e0436a8d5a9a64076d00f7e6bdd972b22dbdee0c",
+      "docs/PoC实验设计/复测-20261217/原始记录.jsonl": "9c13bff25504659690cc2f7a33ea607d017a59cb2034ed3344a81b63e2d13b08",
+      "scripts/evaluate_game_assistant.py": "82501b23a2aafa312851029a71f81abe6accfdaa5b96e31601a4905d93a480e8",
+      "scripts/compare_agents.py": "ff38630307159a396c44c81bf2c90825a7548181f20546bc6805f79feafd2ea9",
+      "scripts/poc123/run.py": "9eed428cf229fc76e5311bc9ead71c7f4dc8ab605fda8936a9176c3dddf7e508",
+      "scripts/poc123/meter.py": "5f2c782fa1cc6a9a7973034a1055376402689b6782951034615ac56d84831684",
+      "scripts/poc123/cards.py": "9f8830e504372da5fe0d7f20b09070fcad173bab7e27c961ae3f1e080631e4a6",
+      "scripts/poc123/cases.py": "7c9d18440094744b097ce51caebb309b765c46258457701a963c7a19358913d2"
+    },
+    "replay_sha256": "9a15bf66fa261ee5280b0c2118ce18aaa47ace354130bf10890fc810d602948b",
+    "python": "3.13.7",
+    "platform": "Windows-11-10.0.22631-SP0",
+    "arch": "AMD64",
+    "packages": {
+      "langgraph": "1.2.25",
+      "pydantic": "2.14.4",
+      "httpx": "0.29.0",
+      "httpx2": "2.18.0",
+      "langchain": "1.5.2"
+    },
+    "model": "deepseek-flash",
+    "thinking": "disabled",
+    "budget_seconds": 30,
+    "run_scripts": {
+      "assess.py": "df54432f17720ee18af2095b8c42fb97025d7864644a37900fe35c806ba51060",
+      "context_probe.py": "94d46c9893bf22a626aad33ab922381a5d0ebbfa3d8cb13b7d51638c36a7b663",
+      "counterfactual.py": "c48709f16bf8ff83810e5b0bd8ee3291e26001c887c95c25d8ac7a90bb087fe4",
+      "diagnose_baseline.py": "a24770823a34581c0b3169b7eb6b82b676ef98704d78dc56f5d1f087291febb8",
+      "export_baseline.py": "593b11018c989a3907dc1c3eacf6486b80c9e203be0ad1025f99066e30013e11",
+      "replay.py": "9a15bf66fa261ee5280b0c2118ce18aaa47ace354130bf10890fc810d602948b",
+      "resume_last.py": "8d7ea9a8c64685285ab4c1b609a0c244e1fbb45484d4107faafbea9d8d10528f"
+    },
+    "reference_scripts": {
+      "scripts/poc123/groups.py": "8888abc6bf4e59af8bedcd0e4485e5965feb25d61ac758d59ade8ceed1dc0036"
+    }
+  },
+  "results": {
+    "B2": {
+      "operations": 32,
+      "statuses": {
+        "clarification": 16,
+        "answer": 15,
+        "GUIDE_MODEL_UNAVAILABLE": 1
+      },
+      "requests": 68,
+      "stages": {
+        "interpret": 28,
+        "draft": 23,
+        "verify": 17
+      },
+      "tokens": {
+        "input": 77625,
+        "hit": 43136,
+        "output": 10502
+      },
+      "replies": 62,
+      "estimate": 0.15471944,
+      "pending": 0.247076,
+      "charged_or_held": 0.40179544,
+      "searches": 39,
+      "median": 10.4855,
+      "p95": 16.876,
+      "over10": 19,
+      "max": 17.846,
+      "total": 299.416,
+      "cited": 25,
+      "unique_urls": 8,
+      "real_searches": 0
+    },
+    "D2": {
+      "operations": 14,
+      "statuses": {
+        "answer": 4,
+        "clarification": 10
+      },
+      "requests": 32,
+      "stages": {
+        "interpret": 14,
+        "draft": 11,
+        "verify": 7
+      },
+      "tokens": {
+        "input": 37207,
+        "hit": 21632,
+        "output": 5117
+      },
+      "replies": 29,
+      "estimate": 0.07295128,
+      "pending": 0.133414,
+      "charged_or_held": 0.20636528,
+      "searches": 21,
+      "median": 9.7635,
+      "p95": 12.518,
+      "over10": 7,
+      "max": 12.518,
+      "total": 124.349,
+      "cited": 14,
+      "unique_urls": 5,
+      "real_searches": 0
+    },
+    "J2": {
+      "operations": 2,
+      "statuses": {
+        "answer": 1,
+        "clarification": 1
+      },
+      "requests": 5,
+      "stages": {
+        "interpret": 2,
+        "draft": 2,
+        "verify": 1
+      },
+      "tokens": {
+        "input": 6402,
+        "hit": 3328,
+        "output": 861
+      },
+      "replies": 5,
+      "estimate": 0.01316912,
+      "pending": 0,
+      "charged_or_held": 0.01316912,
+      "searches": 4,
+      "median": 8.338,
+      "p95": 9.636,
+      "over10": 0,
+      "max": 9.636,
+      "total": 16.676,
+      "cited": 2,
+      "unique_urls": 1,
+      "real_searches": 0
+    }
+  }
+}

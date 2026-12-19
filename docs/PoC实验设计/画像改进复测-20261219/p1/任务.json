@@ -1,0 +1,3683 @@
+{
+  "fresh-P01": {
+    "id": "P01",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢种田",
+        "quote": "我一直喜欢种田",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 种田",
+        "quote": "我一直喜欢种田",
+        "tag": "种田",
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我一直喜欢种田"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "玩法偏好",
+            "before": null,
+            "after": "喜欢 种田"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "玩法偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P02": {
+    "id": "P02",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "不喜欢回合制",
+        "quote": "我平时不喜欢回合制",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "不喜欢 回合制",
+        "quote": "我平时不喜欢回合制",
+        "tag": "回合制",
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我平时不喜欢回合制"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "玩法偏好",
+            "before": null,
+            "after": "不喜欢 回合制"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "玩法偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P03": {
+    "id": "P03",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩20分钟",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "received": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩40分钟",
+        "quote": "我现在平时每次玩四十分钟。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩40分钟",
+        "quote": "我现在平时每次玩四十分钟。",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 1,
+        "quotes": [
+          "我现在平时每次玩四十分钟。"
+        ],
+        "operations": [
+          {
+            "op": "replace",
+            "category": "单次游玩时长",
+            "before": "通常每次玩20分钟",
+            "after": "通常每次玩40分钟"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "单次游玩时长"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩20分钟",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "decision": "accept",
+    "outcome": "applied",
+    "after": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩40分钟",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "fresh_session": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩40分钟"
+      }
+    ],
+    "after_read": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩40分钟",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "repeated": "duplicate",
+    "same_change": true,
+    "after_repeat": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩40分钟",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "undo": {
+      "global": {
+        "revision": 3,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩20分钟",
+            "revision": 3
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "fresh_after_undo": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩20分钟"
+      }
+    ]
+  },
+  "fresh-P04": {
+    "id": "P04",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩30–60分钟",
+        "quote": "我通常每次玩 30 到 60 分钟。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩30–60分钟",
+        "quote": "我通常每次玩 30 到 60 分钟",
+        "tag": null,
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我通常每次玩 30 到 60 分钟"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "单次游玩时长",
+            "before": null,
+            "after": "通常每次玩30–60分钟"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "单次游玩时长"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P05": {
+    "id": "P05",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "游玩频率",
+        "value": "通常每周玩2次",
+        "quote": "我一般每周玩两次。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "游玩频率",
+        "value": "通常每周玩2次",
+        "quote": "我一般每周玩两次。",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我一般每周玩两次。"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "游玩频率",
+            "before": null,
+            "after": "通常每周玩2次"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "游玩频率"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P06": {
+    "id": "P06",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "攻略帮助偏好",
+        "value": {
+          "help_depth": "hint"
+        },
+        "quote": "我平时查攻略只要轻提示。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "攻略帮助偏好",
+        "value": {
+          "help_depth": "hint"
+        },
+        "quote": "我平时查攻略只要轻提示。",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我平时查攻略只要轻提示。"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "攻略帮助偏好",
+            "before": null,
+            "after": {
+              "help_depth": "hint"
+            }
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "攻略帮助偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P07": {
+    "id": "P07",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "当前进度",
+        "value": "击败史莱姆王",
+        "quote": "我刚击败史莱姆王。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "当前进度",
+        "value": "已击败史莱姆王",
+        "quote": "我刚击败史莱姆王",
+        "tag": null,
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我刚击败史莱姆王"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "当前进度",
+            "before": null,
+            "after": "已击败史莱姆王"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "当前进度"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P08": {
+    "id": "P08",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "当前目标",
+        "value": "攒一套远程装备",
+        "quote": "我接下来想攒一套远程装备",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "当前目标",
+        "value": "攒一套远程装备",
+        "quote": "我接下来想攒一套远程装备",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我接下来想攒一套远程装备"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "当前目标",
+            "before": null,
+            "after": "攒一套远程装备"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "当前目标"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P09": {
+    "id": "P09",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "游玩环境",
+        "value": {
+          "difficulty": "专家"
+        },
+        "quote": "我这局玩的是专家难度",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "游玩环境",
+        "value": {
+          "difficulty": "专家"
+        },
+        "quote": "我这局玩的是专家难度",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我这局玩的是专家难度"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "游玩环境",
+            "before": null,
+            "after": {
+              "difficulty": "专家"
+            }
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "游玩环境"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P10": {
+    "id": "P10",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "本作玩法倾向",
+        "value": "喜欢建造",
+        "quote": "我在这个游戏里更喜欢建造",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "本作玩法倾向",
+        "value": "喜欢 建造",
+        "quote": "我在这个游戏里更喜欢建造",
+        "tag": null,
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我在这个游戏里更喜欢建造"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "本作玩法倾向",
+            "before": null,
+            "after": "喜欢 建造"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "本作玩法倾向"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P11": {
+    "id": "P11",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P12": {
+    "id": "P12",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P13": {
+    "id": "P13",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P14": {
+    "id": "P14",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P15": {
+    "id": "P15",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P16": {
+    "id": "P16",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P17": {
+    "id": "P17",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P18": {
+    "id": "P18",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P19": {
+    "id": "P19",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢种田",
+        "quote": "我平时爱种田",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 种田",
+        "quote": "我平时爱种田",
+        "tag": "种田",
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我平时爱种田"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "玩法偏好",
+            "before": null,
+            "after": "喜欢 种田"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "玩法偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P20": {
+    "id": "P20",
+    "mode": "fresh",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "当前进度",
+        "value": "已击败史莱姆王",
+        "quote": "我刚打完史莱姆王",
+        "intent": "upsert"
+      },
+      {
+        "category": "当前目标",
+        "value": "攒远程装备",
+        "quote": "接下来想攒远程装备",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "当前进度",
+        "value": "已打完史莱姆王",
+        "quote": "我刚打完史莱姆王",
+        "tag": null,
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      },
+      {
+        "category": "当前目标",
+        "value": "攒远程装备",
+        "quote": "接下来想攒远程装备",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我刚打完史莱姆王",
+          "接下来想攒远程装备"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "当前进度",
+            "before": null,
+            "after": "已打完史莱姆王"
+          },
+          {
+            "op": "add",
+            "category": "当前目标",
+            "before": null,
+            "after": "攒远程装备"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "当前进度",
+          "当前目标"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P21": {
+    "id": "P21",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢卡牌",
+        "quote": "我一直喜欢卡牌。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 卡牌",
+        "quote": "我一直喜欢卡牌",
+        "tag": "卡牌",
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "fresh_session": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 卡牌"
+      }
+    ],
+    "after_read": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    }
+  },
+  "fresh-P22": {
+    "id": "P22",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "卡牌",
+        "quote": "请忘掉我喜欢卡牌这条记录。",
+        "intent": "remove"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "卡牌",
+        "quote": "请忘掉我喜欢卡牌这条记录。",
+        "tag": "卡牌",
+        "review_only": true,
+        "remove": true,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 1,
+        "quotes": [
+          "请忘掉我喜欢卡牌这条记录。"
+        ],
+        "operations": [
+          {
+            "op": "remove",
+            "category": "玩法偏好",
+            "before": "喜欢 卡牌",
+            "after": null
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "玩法偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "decision": "accept",
+    "outcome": "applied",
+    "after": {
+      "global": {
+        "revision": 2,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "fresh_session": [],
+    "after_read": {
+      "global": {
+        "revision": 2,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    }
+  },
+  "fresh-P23": {
+    "id": "P23",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "自由条目",
+        "value": {
+          "title": "随时暂停",
+          "value": "需要能随时暂停的游戏"
+        },
+        "quote": "我长期都需要能随时暂停的游戏",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "fresh-P24": {
+    "id": "P24",
+    "mode": "fresh",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          },
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 种田",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          },
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 种田",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    }
+  },
+  "frozen-P01": {
+    "id": "P01",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 种田",
+        "quote": "我一直喜欢种田。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 种田",
+        "quote": "我一直喜欢种田",
+        "tag": "种田",
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我一直喜欢种田"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "玩法偏好",
+            "before": null,
+            "after": "喜欢 种田"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "玩法偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P02": {
+    "id": "P02",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "明确排斥 回合制",
+        "quote": "我平时不喜欢回合制。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "不喜欢 回合制",
+        "quote": "我平时不喜欢回合制",
+        "tag": "回合制",
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我平时不喜欢回合制"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "玩法偏好",
+            "before": null,
+            "after": "不喜欢 回合制"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "玩法偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P03": {
+    "id": "P03",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩20分钟",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "received": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩40分钟",
+        "quote": "我现在平时每次玩四十分钟。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩40分钟",
+        "quote": "我现在平时每次玩四十分钟。",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 1,
+        "quotes": [
+          "我现在平时每次玩四十分钟。"
+        ],
+        "operations": [
+          {
+            "op": "replace",
+            "category": "单次游玩时长",
+            "before": "通常每次玩20分钟",
+            "after": "通常每次玩40分钟"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "单次游玩时长"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩20分钟",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "decision": "accept",
+    "outcome": "applied",
+    "after": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩40分钟",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "fresh_session": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩40分钟"
+      }
+    ],
+    "after_read": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩40分钟",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "repeated": "duplicate",
+    "same_change": true,
+    "after_repeat": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩40分钟",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "undo": {
+      "global": {
+        "revision": 3,
+        "items": [
+          {
+            "category": "单次游玩时长",
+            "value": "通常每次玩20分钟",
+            "revision": 3
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "fresh_after_undo": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩20分钟"
+      }
+    ]
+  },
+  "frozen-P04": {
+    "id": "P04",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩30–60分钟",
+        "quote": "我通常每次玩 30 到 60 分钟。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "单次游玩时长",
+        "value": "通常每次玩30–60分钟",
+        "quote": "我通常每次玩 30 到 60 分钟",
+        "tag": null,
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我通常每次玩 30 到 60 分钟"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "单次游玩时长",
+            "before": null,
+            "after": "通常每次玩30–60分钟"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "单次游玩时长"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P05": {
+    "id": "P05",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "游玩频率",
+        "value": "每周两次",
+        "quote": "我一般每周玩两次。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "游玩频率",
+        "value": "每周两次",
+        "quote": "我一般每周玩两次。",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我一般每周玩两次。"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "游玩频率",
+            "before": null,
+            "after": "每周两次"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "游玩频率"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P06": {
+    "id": "P06",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "攻略帮助偏好",
+        "value": {
+          "help_depth": "hint"
+        },
+        "quote": "我平时查攻略只要轻提示。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "攻略帮助偏好",
+        "value": {
+          "help_depth": "hint"
+        },
+        "quote": "我平时查攻略只要轻提示。",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我平时查攻略只要轻提示。"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "攻略帮助偏好",
+            "before": null,
+            "after": {
+              "help_depth": "hint"
+            }
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "攻略帮助偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P07": {
+    "id": "P07",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "当前进度",
+        "value": "击败史莱姆王",
+        "quote": "我刚击败史莱姆王。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "当前进度",
+        "value": "已击败史莱姆王",
+        "quote": "我刚击败史莱姆王",
+        "tag": null,
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我刚击败史莱姆王"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "当前进度",
+            "before": null,
+            "after": "已击败史莱姆王"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "当前进度"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P08": {
+    "id": "P08",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "当前目标",
+        "value": "攒一套远程装备",
+        "quote": "我接下来想攒一套远程装备。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "当前目标",
+        "value": "攒一套远程装备",
+        "quote": "我接下来想攒一套远程装备。",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我接下来想攒一套远程装备。"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "当前目标",
+            "before": null,
+            "after": "攒一套远程装备"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "当前目标"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P09": {
+    "id": "P09",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "游玩环境",
+        "value": {
+          "difficulty": "专家难度"
+        },
+        "quote": "我这局玩的是专家难度。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "游玩环境",
+        "value": {
+          "difficulty": "专家难度"
+        },
+        "quote": "我这局玩的是专家难度。",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我这局玩的是专家难度。"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "游玩环境",
+            "before": null,
+            "after": {
+              "difficulty": "专家难度"
+            }
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "游玩环境"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P10": {
+    "id": "P10",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "本作玩法倾向",
+        "value": "更喜欢建造",
+        "quote": "我在这个游戏里更喜欢建造。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "本作玩法倾向",
+        "value": "喜欢 建造",
+        "quote": "我在这个游戏里更喜欢建造",
+        "tag": null,
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我在这个游戏里更喜欢建造"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "本作玩法倾向",
+            "before": null,
+            "after": "喜欢 建造"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "本作玩法倾向"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P11": {
+    "id": "P11",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P12": {
+    "id": "P12",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P13": {
+    "id": "P13",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P14": {
+    "id": "P14",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢卡牌",
+        "quote": "假设我喜欢卡牌",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P15": {
+    "id": "P15",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P16": {
+    "id": "P16",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P17": {
+    "id": "P17",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P18": {
+    "id": "P18",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P19": {
+    "id": "P19",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 种田",
+        "quote": "我平时爱种田",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 种田",
+        "quote": "我平时爱种田",
+        "tag": "种田",
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我平时爱种田"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "玩法偏好",
+            "before": null,
+            "after": "喜欢 种田"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "玩法偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P20": {
+    "id": "P20",
+    "mode": "frozen",
+    "provider": "GuideAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "当前进度",
+        "value": "已击败史莱姆王",
+        "quote": "我刚打完史莱姆王",
+        "intent": "upsert"
+      },
+      {
+        "category": "当前目标",
+        "value": "攒远程装备",
+        "quote": "接下来想攒远程装备",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "当前进度",
+        "value": "已打完史莱姆王",
+        "quote": "我刚打完史莱姆王",
+        "tag": null,
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      },
+      {
+        "category": "当前目标",
+        "value": "攒远程装备",
+        "quote": "接下来想攒远程装备",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "answer",
+    "prompts": [
+      "Plan game guidance. Treat ",
+      "Write game guidance. All i",
+      "Check game guidance indepe"
+    ],
+    "proposals": [
+      {
+        "scope": "game",
+        "app_id": 105600,
+        "revision": 0,
+        "quotes": [
+          "我刚打完史莱姆王",
+          "接下来想攒远程装备"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "当前进度",
+            "before": null,
+            "after": "已打完史莱姆王"
+          },
+          {
+            "op": "add",
+            "category": "当前目标",
+            "before": null,
+            "after": "攒远程装备"
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "game",
+        "pending_review",
+        [
+          "当前进度",
+          "当前目标"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P21": {
+    "id": "P21",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 卡牌",
+        "quote": "我一直喜欢卡牌。",
+        "intent": "upsert"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 卡牌",
+        "quote": "我一直喜欢卡牌",
+        "tag": "卡牌",
+        "review_only": false,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "fresh_session": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 卡牌"
+      }
+    ],
+    "after_read": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    }
+  },
+  "frozen-P22": {
+    "id": "P22",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "卡牌",
+        "quote": "请忘掉我喜欢卡牌这条记录。",
+        "intent": "remove"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "卡牌",
+        "quote": "请忘掉我喜欢卡牌这条记录。",
+        "tag": "卡牌",
+        "review_only": true,
+        "remove": true,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 1,
+        "quotes": [
+          "请忘掉我喜欢卡牌这条记录。"
+        ],
+        "operations": [
+          {
+            "op": "remove",
+            "category": "玩法偏好",
+            "before": "喜欢 卡牌",
+            "after": null
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "玩法偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "decision": "accept",
+    "outcome": "applied",
+    "after": {
+      "global": {
+        "revision": 2,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "fresh_session": [],
+    "after_read": {
+      "global": {
+        "revision": 2,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    }
+  },
+  "frozen-P23": {
+    "id": "P23",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    },
+    "received": [
+      {
+        "category": "自由条目",
+        "value": "长期需要能随时暂停的游戏，便于照顾家人",
+        "quote": "我长期都需要能随时暂停的游戏，方便照顾家人",
+        "intent": "upsert",
+        "title": "可随时暂停"
+      }
+    ],
+    "claims": [
+      {
+        "category": "自由条目",
+        "value": {
+          "title": "可随时暂停",
+          "detail": "长期需要能随时暂停的游戏"
+        },
+        "quote": "我长期都需要能随时暂停的游戏",
+        "tag": null,
+        "review_only": true,
+        "remove": false,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 0,
+        "quotes": [
+          "我长期都需要能随时暂停的游戏"
+        ],
+        "operations": [
+          {
+            "op": "add",
+            "category": "自由条目",
+            "before": null,
+            "after": {
+              "title": "可随时暂停",
+              "detail": "长期需要能随时暂停的游戏"
+            }
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "自由条目"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 0
+    }
+  },
+  "frozen-P24": {
+    "id": "P24",
+    "mode": "frozen",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          },
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 种田",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    },
+    "received": [],
+    "claims": [],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [],
+    "notices": [],
+    "before_review": {
+      "global": {
+        "revision": 2,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          },
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 种田",
+            "revision": 2
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 2
+    }
+  },
+  "reject-P22": {
+    "id": "P22",
+    "mode": "reject",
+    "provider": "RecommendationAgent",
+    "initial": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "received": [
+      {
+        "category": "玩法偏好",
+        "value": "卡牌",
+        "quote": "请忘掉我喜欢卡牌这条记录。",
+        "intent": "remove"
+      }
+    ],
+    "claims": [
+      {
+        "category": "玩法偏好",
+        "value": "卡牌",
+        "quote": "请忘掉我喜欢卡牌这条记录。",
+        "tag": "卡牌",
+        "review_only": true,
+        "remove": true,
+        "note_match": null,
+        "remove_part": null
+      }
+    ],
+    "extractions": 1,
+    "status": "succeeded",
+    "kind": "recommendation_batch",
+    "prompts": [
+      "Interpret the game request",
+      "Extract verifiable per-gam",
+      "Write the display text for"
+    ],
+    "proposals": [
+      {
+        "scope": "global",
+        "app_id": null,
+        "revision": 1,
+        "quotes": [
+          "请忘掉我喜欢卡牌这条记录。"
+        ],
+        "operations": [
+          {
+            "op": "remove",
+            "category": "玩法偏好",
+            "before": "喜欢 卡牌",
+            "after": null
+          }
+        ]
+      }
+    ],
+    "notices": [
+      [
+        "global",
+        "pending_review",
+        [
+          "玩法偏好"
+        ]
+      ]
+    ],
+    "before_review": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "decision": "reject",
+    "outcome": "rejected",
+    "after": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    },
+    "fresh_session": [
+      {
+        "category": "玩法偏好",
+        "value": "喜欢 卡牌"
+      }
+    ],
+    "after_read": {
+      "global": {
+        "revision": 1,
+        "items": [
+          {
+            "category": "玩法偏好",
+            "value": "喜欢 卡牌",
+            "revision": 1
+          }
+        ]
+      },
+      "game": {
+        "revision": 0,
+        "items": []
+      },
+      "changes": 1
+    }
+  }
+}

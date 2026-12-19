@@ -11,12 +11,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .core import AppError, now, uid
 from .integrations.contracts import ExecutionContext, Subject
+from .integrations.profile_extraction import ProfileExtractor
 from .library_analysis import steam_app_id
 from .models import (
     ChatMessage,
     ChatSession,
     GameRef,
     LibraryEntry,
+    PersonalRecordPolicy,
     QueueItem,
     RecommendationBatch,
     RecommendationItem,
@@ -27,13 +29,32 @@ from .models import (
 )
 from .personal_claims import reviewed_claims
 from .personal_records import StoredPersonalInfo
-from .profile_fields import GUIDE_HELP
+from .profile_fields import FREE_NOTE, GAME_CATEGORIES, GLOBAL_CATEGORIES, GUIDE_HELP, profile_categories
 from .schemas import AgentEvent, AgentResult, PersonalContextResult, PersonalUpdateNotice, Turn
 from .security import utc
 from .steam import game_reference
 
 ACTIVE = {"queued", "running"}
 logger = logging.getLogger(__name__)
+PROFILE_GRACE_SECONDS = 1.0
+BUTTON_MESSAGES = {
+    ("feedback", "我试过了，仍然无效，请帮我调整"),
+    ("replace", "换一批，保留当前条件"),
+    ("compare", "比较一下这几款游戏"),
+}
+
+
+def extraction_policy(db, user_id: str, kind: str) -> tuple[bool, bool]:
+    policies = dict(db.execute(select(PersonalRecordPolicy.category, PersonalRecordPolicy.mode).where(
+        PersonalRecordPolicy.user_id == user_id,
+    )).all())
+    master = policies.get("*", "manual")
+    if master != "per_category":
+        enabled = master in {"review", "automatic"}
+        return enabled, enabled
+    fields = GLOBAL_CATEGORIES if kind == "recommendation" else [*GAME_CATEGORIES, GUIDE_HELP]
+    active = {k for k in profile_categories([*fields, FREE_NOTE]) if policies.get(k) in {"review", "automatic"}}
+    return bool(active), FREE_NOTE in active
 
 
 def get_chat(db, subject: Subject, session_id: str, *, lock=False) -> ChatSession:
@@ -83,6 +104,7 @@ class Runtime:
         self.events: dict[str, deque] = defaultdict(lambda: deque(maxlen=100))
         self.sequences: dict[str, int] = defaultdict(int)
         self.signals: dict[str, asyncio.Event] = {}
+        self.extractions: dict[str, asyncio.Task] = {}
         self.running: set[asyncio.Task] = set()
         self.loop = None
 
@@ -103,6 +125,9 @@ class Runtime:
         return event
 
     def cancel(self, request_id: str):
+        extraction = self.extractions.get(request_id)
+        if extraction:
+            extraction.get_loop().call_soon_threadsafe(extraction.cancel)
         signal = self.signals.get(request_id)
         if signal:
             if self.loop:
@@ -296,6 +321,7 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
     runtime = app.state.runtime
     signal = asyncio.Event()
     runtime.signals[request_id] = signal
+    extraction = None
     try:
         with app.state.db.session() as db:
             request, chat = get_request(db, subject, request_id, lock=True)
@@ -349,10 +375,16 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                 "created_at": now().isoformat(),
             }
             messages.append(current)
-            providers = app.state.providers
-            provider = providers.recommendation if chat.kind == "recommendation" else providers.guide
-            if chat.kind == "recommendation" and state.get("scope") == "allow_outside" and providers.outside_recommendation:
-                provider = providers.outside_recommendation
+            provider = app.state.providers.for_turn(chat.kind, state.get("scope"))
+            can_maintain = chat.kind == "recommendation" or state.get("use_personal_record")
+            model = getattr(provider, "profile_model", app.state.profile_model)
+            extract = (
+                can_maintain and model.available and isinstance(app.state.providers.personal_info, StoredPersonalInfo)
+                and turn.action not in {"deepen", "expand_existing"}
+                and (turn.action, turn.message.strip()) not in BUTTON_MESSAGES
+                and db.scalar(select(User.ai_context_consent).where(User.id == subject.user_id))
+            )
+            extract, match_notes = extraction_policy(db, subject.user_id, chat.kind) if extract else (False, False)
             time_budget = getattr(provider, "time_budget_seconds", 30)
             context = ExecutionContext(
                 subject,
@@ -367,6 +399,10 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
             )
             db.commit()
         runtime.emit(request_id, "status", {"status": "running"})
+        if extract and not signal.is_set():
+            extractor = ProfileExtractor(model, chat.kind, match_notes=match_notes)
+            extraction = asyncio.create_task(extractor.run(context, turn.message))
+            runtime.extractions[request_id] = extraction
         final = None
         async with asyncio.timeout(time_budget):
             async for raw_event in provider.run(context, turn):
@@ -392,14 +428,22 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
         if turn.action not in {"recommend", "replace"} and final.kind == "recommendation_batch":
             raise AppError(422, "INVALID_BATCH_ACTION", "本操作不能提交新的推荐批次")
         observations = final.state_patch.pop("profile_observations", None)
+        if extraction is not None:
+            remaining = (context.deadline - now()).total_seconds()
+            done, _ = await asyncio.wait([extraction], timeout=max(0, min(PROFILE_GRACE_SECONDS, remaining)))
+            if signal.is_set():
+                return
+            if not done:
+                logger.info("Profile extraction exceeded answer grace period")
+                extraction.cancel()
+            observations = extraction.result() if done and not extraction.cancelled() else []
         result_payload = final.model_dump(mode="json", exclude={"personal_updates"})
         result_payload["state_patch"].pop("recommendation_request", None)
-        can_maintain = chat.kind == "recommendation" or state.get("use_personal_record")
         claims = reviewed_claims(turn.message, chat.kind, observations) if can_maintain and (
             observations or turn.action in {"recommend", "ask"}
         ) else []
-        if chat.kind == "guide":
-            # The private cache can contain passages that would spoil a solution.
+        if chat.kind == "guide" or "workflow_alternatives" in final.state_patch:
+            # Keep cached evidence, private feedback and inferred intent on the server.
             result_payload["state_patch"] = {}
         with app.state.db.session() as db:
             user = db.scalar(select(User).where(User.id == subject.user_id).with_for_update())
@@ -492,7 +536,7 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
         runtime.emit(request_id, "result", result_payload)
     except asyncio.CancelledError:
         raise
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - translate task failures to public error codes
         code = (
             error.code
             if isinstance(error, AppError)
@@ -508,3 +552,7 @@ async def execute(app, subject: Subject, request_id: str, turn: Turn):
                 runtime.emit(request_id, "error", {"code": code, "message": "本轮未完成，已保留此前记录"})
     finally:
         runtime.signals.pop(request_id, None)
+        if extraction is not None:
+            runtime.extractions.pop(request_id, None)
+            extraction.cancel()
+            await asyncio.gather(extraction, return_exceptions=True)
