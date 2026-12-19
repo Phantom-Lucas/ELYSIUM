@@ -1,0 +1,37 @@
+P67-C 2026-12-19  基线 1199fb7 + 本地改动，去除构建路径和非测试输出
+...S04 503 STEAM_TIMEOUT
+.S05 503 STEAM_DATA_UNAVAILABLE
+.S06 200 None
+S06 503 STEAM_DATA_UNAVAILABLE
+.S07 503 STEAM_PARTIAL_RESPONSE
+S07 503 STEAM_PARTIAL_RESPONSE
+.S08 expiry 410
+S08 link 409
+.T0 2 succeeded [1, 2, 0, 1] 1
+.T0 3 cancelled [0, 0, 0, 0] 0
+.T0 4 cancelled [1, 2, 0, 0] 1
+T01 [0.244, 0.216, 2.58, 6.464, 10.864]
+....1 False succeeded ['GuideReply', 'search_game_web'] 1 True
+1 True succeeded ['GuideReply', 'search_game_web'] 1 True
+.2 False succeeded ['GuideReply', 'search_game_web'] 1 True
+2 True succeeded ['GuideReply', 'search_game_web'] 1 True
+.3 False succeeded ['GuideReply', 'search_game_web'] 1 True
+3 True succeeded ['GuideReply', 'search_game_web'] 1 True
+.4 False succeeded ['GuideReply', 'search_game_web'] 1 True
+4 True succeeded ['GuideReply', 'search_game_web'] 1 True
+.5 False succeeded ['GuideReply', 'search_game_web'] 1 True
+5 True succeeded ['GuideReply', 'search_game_web'] 1 True
+.6 False succeeded ['GuideReply', 'search_game_web'] 1 True
+6 True succeeded ['GuideReply', 'search_game_web'] 1 True
+.7 False succeeded ['GuideReply', 'search_game_web'] 1 True
+7 True succeeded ['GuideReply', 'search_game_web'] 1 True
+.8 False succeeded ['RecommendationReply', 'game_details', 'library_analysis', 'library_index', 'player_notes', 'player_profile', 'search_game_web'] 1 True
+8 True succeeded ['RecommendationReply', 'game_details', 'library_analysis', 'library_index', 'player_notes', 'player_profile', 'search_game_web'] 1 True
+.9 False succeeded ['GuideReply', 'search_game_web'] 1 True
+9 True succeeded ['GuideReply', 'search_game_web'] 1 True
+.10 False succeeded ['GuideReply', 'search_game_web'] 1 True
+10 True succeeded ['GuideReply', 'search_game_web'] 1 True
+63 passed in 103.32s (0:01:43)
+P67-D 仅补录 T01
+T01 [0.219, 0.207, 2.553, 6.419, 10.809]
+1 passed in 19.35s

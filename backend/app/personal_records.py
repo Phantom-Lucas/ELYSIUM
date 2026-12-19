@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 from sqlalchemy import delete, func, select
 
@@ -109,6 +110,17 @@ def snapshot(item):
         "id": item.id, "category": item.category, "value": item.value, "revision": item.revision,
         "locked": item.locked, "sources": item.sources, "updated_at": utc(item.updated_at).isoformat(),
     }
+
+
+def matches_snapshot(item, expected):
+    current = snapshot(item)
+    if current is None or expected is None:
+        return current == expected
+    # PostgreSQL may read the same instant back with a different session offset.
+    return (
+        datetime.fromisoformat(current["updated_at"]) == datetime.fromisoformat(expected["updated_at"])
+        and current == {**expected, "updated_at": current["updated_at"]}
+    )
 
 
 def item_payload(record, item):
@@ -661,7 +673,7 @@ class StoredPersonalInfo:
                 return PersonalEditResult(status="duplicate", revision=record.revision, change_id=change.id)
             check_revision(record.revision, body["expected_revision"])
             for after in change.after:
-                if snapshot(db.get(Item, after["id"])) != after["item"]:
+                if not matches_snapshot(db.get(Item, after["id"]), after["item"]):
                     raise AppError(409, "UNDO_CONFLICT", "该条目已有后续变化，不能覆盖；请手动核对并修改")
             check_free_capacity(db, record, sum(
                 entry["item"] is not None and entry["item"]["category"] == FREE_NOTE for entry in change.before
