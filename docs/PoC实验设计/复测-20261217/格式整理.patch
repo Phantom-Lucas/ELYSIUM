@@ -1,0 +1,45 @@
+--- a/backend/app/integrations/tool_agent.py
++++ b/backend/app/integrations/tool_agent.py
+@@ -46,7 +46,16 @@
+     profile_categories,
+     profile_summary,
+ )
+-from ..schemas import AgentEvent, AgentResult, Candidate, EvidenceRef, GuideAnswer, GuideBasis, GuideStep, Turn
++from ..schemas import (
++    AgentEvent,
++    AgentResult,
++    Candidate,
++    EvidenceRef,
++    GuideAnswer,
++    GuideBasis,
++    GuideStep,
++    Turn,
++)
+ from .agent_grounding import (
+     EXTRACT_PROFILE,
+     GUIDE_POINT_POLICY,
+--- a/backend/app/integrations/agent_policy.py
++++ b/backend/app/integrations/agent_policy.py
+@@ -24,7 +24,7 @@
+     r"解锁条件|解锁前提|解锁.{0,18}(?:必须|需要)|必须先.{0,16}(?:解锁|击败)|"
+     r"(?:版本|补丁).{0,10}(?:改动|区别|差异|新增|移除)|"
+     r"\b(?:recipe|drop rate|unlock requirements?|base damage|patch changes?)\b",
+-    re.I,
++    re.IGNORECASE,
+ )
+ _QUANTITY = re.compile(r"(?<![0-9.])([0-9]+(?:\.[0-9]+)?)(?![0-9.])\s*(%|％|个|块|份|根|枚|支|点|件|锭|发|秒|分钟|次|格|级|伤害|木材)")
+ 
+@@ -52,11 +52,11 @@
+     r"[^，。！？,!?]{0,12}[，,]?(?:那|就)?(?:别推|别推荐|不要推荐|不用推荐|不要给|不推|算了)|"
+     r"(?:只要|仅要|只推荐|只推|只接受|仅推荐|仅限)(?:有资料|有证据|已经|已|能|可|完全|严格|全部|明确)*"
+     r"(?:确认|证实|验证|满足|符合|匹配)(?!一部分|部分|一个|其一)|"
+-    r"\b(?:no alternatives?|no fallbacks?|exact matches only|only verified)\b", re.I,
++    r"\b(?:no alternatives?|no fallbacks?|exact matches only|only verified)\b", re.IGNORECASE,
+ )
+ _ACCEPT = re.compile(
+     r"(?:备选|替代|不满足|不符合|不确定|部分匹配)[^，。！？,!?]{0,10}(?:也行|也可以|可以给|也推荐|也请推荐|也能接受)|"
+-    r"(?<!不)(?:可以|允许|接受)(?:给我|给|推荐)?(?:备选|替代|其他推荐)|\balternatives? (?:are )?(?:ok|welcome)\b", re.I,
++    r"(?<!不)(?:可以|允许|接受)(?:给我|给|推荐)?(?:备选|替代|其他推荐)|\balternatives? (?:are )?(?:ok|welcome)\b", re.IGNORECASE,
+ )
+ 
+ 

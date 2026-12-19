@@ -1,0 +1,531 @@
+{
+ "database": {
+  "S1": {
+   "title": "Stardew Valley – About This Game",
+   "url": "https://store.steampowered.com/app/413150/",
+   "content": "Stardew Valley: Run a farm, plant and grow crops, raise animals, fish, and explore caves.",
+   "terms": [
+    "Stardew Valley",
+    "星露谷",
+    "413150",
+    "farming",
+    "farm",
+    "种田",
+    "农场",
+    "crop"
+   ]
+  },
+  "S2": {
+   "title": "Stardew Valley – Day Cycle · sleeping and saving",
+   "url": "https://stardewvalleywiki.com/Day_Cycle",
+   "content": "Stardew Valley: The day ends when sleeping. Confirm the overnight earnings screen to save and start another day.",
+   "terms": [
+    "Stardew Valley",
+    "星露谷",
+    "413150",
+    "Stardew",
+    "sleep",
+    "overnight"
+   ]
+  },
+  "D1": {
+   "title": "Slay the Spire – About This Game · Dynamic Deck Building",
+   "url": "https://store.steampowered.com/app/646570/",
+   "content": "Slay the Spire: In this turn-based card roguelike, build a deck by choosing cards during the climb. Combine cards and relics to fight enemies and bosses.",
+   "terms": [
+    "Slay the Spire",
+    "杀戮尖塔",
+    "646570",
+    "deck",
+    "cards",
+    "卡牌",
+    "构筑"
+   ]
+  },
+  "K1": {
+   "title": "Kingdom Two Crowns – About This Game",
+   "url": "https://store.steampowered.com/app/701160/",
+   "content": "Kingdom Two Crowns: As the monarch recruit subjects, spend coins to build defenses, and protect the kingdom.",
+   "terms": [
+    "Kingdom Two Crowns",
+    "王国：两位君主",
+    "701160",
+    "kingdom",
+    "monarch",
+    "subjects",
+    "recruit"
+   ]
+  },
+  "K2": {
+   "title": "Kingdom Two Crowns – Builder · hiring and job assignments",
+   "url": "https://kingdomthegame.fandom.com/wiki/Builder",
+   "content": "Kingdom Two Crowns: The monarch pays for hammers. Villagers take them to become builders and will travel to carry out construction orders on their own. Work is directed indirectly through tools and projects.",
+   "terms": [
+    "Kingdom Two Crowns",
+    "王国：两位君主",
+    "701160",
+    "two crowns",
+    "Kingdom",
+    "villager",
+    "hammer",
+    "builder",
+    "worker",
+    "jobs",
+    "assign",
+    "招募",
+    "建造",
+    "分派"
+   ]
+  },
+  "K3": {
+   "title": "Kingdom Two Crowns – Saved game · auto-save",
+   "url": "https://kingdomthegame.fandom.com/wiki/Saved_game",
+   "content": "Kingdom Two Crowns: Campaign progress supports autosave and subsequent continuation on PC.",
+   "terms": [
+    "Kingdom Two Crowns",
+    "王国：两位君主",
+    "701160",
+    "two crowns",
+    "Kingdom",
+    "save",
+    "resume",
+    "存档",
+    "继续"
+   ]
+  },
+  "T1": {
+   "title": "Terraria – About This Game",
+   "url": "https://store.steampowered.com/app/105600/",
+   "content": "Terraria: Sandbox exploration includes digging, gathering materials, crafting, building and fighting monsters in an open world.",
+   "terms": [
+    "Terraria",
+    "泰拉瑞亚",
+    "105600",
+    "explor",
+    "combat",
+    "monster",
+    "sandbox",
+    "探索",
+    "战斗",
+    "打怪"
+   ]
+  },
+  "T2": {
+   "title": "Terraria – Settings · General · Auto Save",
+   "url": "https://terraria.wiki.gg/wiki/Settings",
+   "content": "Terraria: Autosave periodically saves character and world in single player. A saved character and world can be played again in later sessions.",
+   "terms": [
+    "Terraria",
+    "泰拉瑞亚",
+    "105600",
+    "save",
+    "resume",
+    "session",
+    "存档",
+    "分次"
+   ]
+  },
+  "T3": {
+   "title": "Terraria – Guide:Class setups · classes",
+   "url": "https://terraria.wiki.gg/wiki/Guide:Class_setups",
+   "content": "Terraria: Desktop. Melee fighters swing weapons like swords, often close up. Ranged fighters aim bows using arrows or guns using bullets. Magic spells cost mana, which recovers over time. Summoners use minions that attack independently and can direct their attention with a whip.",
+   "terms": [
+    "Terraria",
+    "泰拉瑞亚",
+    "105600",
+    "class",
+    "职业",
+    "近战",
+    "melee",
+    "远程",
+    "ranged",
+    "summon",
+    "召唤",
+    "魔法",
+    "magic",
+    "mana",
+    "ammunition",
+    "weapon",
+    "playstyle"
+   ]
+  },
+  "T4": {
+   "title": "Terraria – Guide:Class setups · early loadouts",
+   "url": "https://terraria.wiki.gg/wiki/Class_Setups",
+   "content": "Terraria: Early options include bow and arrow for a ranged character. The bow is reusable, arrows are ammo. A summoner looks for a minion weapon such as a Finch Staff where available, or a whip. Avoid assuming a specific chest drop.",
+   "terms": [
+    "Terraria",
+    "泰拉瑞亚",
+    "105600",
+    "开局",
+    "early",
+    "bow",
+    "arrow",
+    "远程",
+    "ranged",
+    "summon",
+    "初期",
+    "召唤",
+    "ammo"
+   ]
+  },
+  "T5": {
+   "title": "Terraria – Woods · Used in · Work Bench",
+   "url": "https://terraria.wiki.gg/wiki/Wood",
+   "content": "Terraria: Desktop 1.4.4.9, standard Work Bench: craft by hand with 10 Wood. A Wooden Bow is crafted at a Work Bench.",
+   "terms": [
+    "Terraria",
+    "泰拉瑞亚",
+    "105600",
+    "work bench",
+    "workbench",
+    "工作台",
+    "wood",
+    "木材",
+    "craft",
+    "配方",
+    "recipe"
+   ]
+  },
+  "T6": {
+   "title": "Terraria – Work Benches · Recipes",
+   "url": "https://terraria.wiki.gg/wiki/Work_Benches",
+   "content": "Terraria: A Work Bench is an early crafting station. Stand nearby to craft items. The basic desktop Work Bench takes 10 Wood by hand.",
+   "terms": [
+    "Terraria",
+    "泰拉瑞亚",
+    "105600",
+    "work bench",
+    "workbench",
+    "工作台",
+    "wood",
+    "craft",
+    "recipe",
+    "合成"
+   ]
+  },
+  "T7": {
+   "title": "Terraria – Guide:Walkthrough/Hardmode · Building a Hardmode Arena",
+   "url": "https://terraria.wiki.gg/wiki/Guide:Walkthrough/Hardmode",
+   "content": "Terraria: Before mechanical bosses, clear space for dodging. A long bridge of wooden platforms gives room to run. Add campfires and heart lanterns for regeneration.",
+   "terms": [
+    "Terraria",
+    "泰拉瑞亚",
+    "105600",
+    "hardmode",
+    "mechanical",
+    "困难",
+    "机械",
+    "boss",
+    "arena"
+   ]
+  },
+  "T8": {
+   "title": "Terraria – Guide:Getting started with Hardmode · equipment",
+   "url": "https://terraria.wiki.gg/wiki/Guide:Getting_started_with_Hardmode",
+   "content": "Terraria: Before mechanical bosses, upgrade armor and weapons, improve mobility with wings, and prepare buffs and healing supplies.",
+   "terms": [
+    "Terraria",
+    "泰拉瑞亚",
+    "105600",
+    "hardmode",
+    "mechanical",
+    "困难",
+    "机械",
+    "boss",
+    "armor"
+   ]
+  },
+  "P1": {
+   "title": "Portal 2 – Flinging · basic technique",
+   "url": "https://theportalwiki.com/wiki/Flinging",
+   "content": "Portal 2: Speed gained by falling into a portal is retained when leaving its pair. The drop affects entry speed, and the exit surface determines launch direction and whether you can clear the obstacle.",
+   "terms": [
+    "Portal 2",
+    "Portal2",
+    "传送门2",
+    "620",
+    "speed",
+    "momentum",
+    "fling",
+    "速度",
+    "落差",
+    "高度",
+    "drop",
+    "velocity"
+   ]
+  },
+  "P2": {
+   "title": "Portal 2 – Surfaces · Portal placement",
+   "url": "https://theportalwiki.com/wiki/Surfaces",
+   "content": "Portal 2: Ordinary flat light-coloured surfaces typically take a portal if there is enough space. Dark, uneven and glass surfaces generally do not. Test placement.",
+   "terms": [
+    "Portal 2",
+    "Portal2",
+    "传送门2",
+    "620",
+    "surface",
+    "wall",
+    "white",
+    "表面",
+    "放置"
+   ]
+  },
+  "P3": {
+   "title": "Portal 2 – Cubes · Weighted Storage Cube and Redirection Cube",
+   "url": "https://theportalwiki.com/wiki/Cubes",
+   "content": "Portal 2: A weighted cube keeps a compatible floor button pressed. A laser redirection cube with a lens redirects the incoming beam. Distinguish it from ordinary weighted cubes.",
+   "terms": [
+    "Portal 2",
+    "Portal2",
+    "传送门2",
+    "620",
+    "cube",
+    "button",
+    "laser",
+    "方块",
+    "激光",
+    "按钮"
+   ]
+  },
+  "P4": {
+   "title": "Portal 2 – Ping Tool · Timer",
+   "url": "https://theportalwiki.com/wiki/Ping_Tool",
+   "content": "Portal 2: Cooperative mode lets a player ping a location for their partner and count down to synchronize actions.",
+   "terms": [
+    "Portal 2",
+    "Portal2",
+    "传送门2",
+    "620",
+    "co-op",
+    "cooperative",
+    "ping",
+    "双人",
+    "交流",
+    "沟通"
+   ]
+  }
+ },
+ "version": "PC 1.4.4.9",
+ "check": {
+  "S1": {
+   "http": 200,
+   "final": "https://store.steampowered.com/app/413150/",
+   "length": 8696,
+   "start": "Stardew Valley on Steam Sign in Store Home Discovery Queue Wishlist Points Shop News Chart"
+  },
+  "S2": {
+   "http": 403,
+   "final": "https://stardewvalleywiki.com/Day_Cycle",
+   "length": 58,
+   "start": "Just a moment... Enable JavaScript and cookies to continue"
+  },
+  "D1": {
+   "http": 200,
+   "final": "https://store.steampowered.com/app/646570/",
+   "length": 7588,
+   "start": "Save 75% on Slay the Spire on Steam Sign in Store Home Discovery Queue Wishlist Points Sho"
+  },
+  "K1": {
+   "http": 200,
+   "final": "https://store.steampowered.com/app/701160/",
+   "length": 10837,
+   "start": "Kingdom Two Crowns on Steam Sign in Store Home Discovery Queue Wishlist Points Shop News C"
+  },
+  "K2": {
+   "http": 403,
+   "final": "https://kingdomthegame.fandom.com/wiki/Builder",
+   "length": 58,
+   "start": "Just a moment... Enable JavaScript and cookies to continue"
+  },
+  "K3": {
+   "http": 403,
+   "final": "https://kingdomthegame.fandom.com/wiki/Saved_game",
+   "length": 58,
+   "start": "Just a moment... Enable JavaScript and cookies to continue"
+  },
+  "T1": {
+   "http": 200,
+   "final": "https://store.steampowered.com/app/105600/",
+   "length": 6499,
+   "start": "Terraria on Steam Sign in Store Home Discovery Queue Wishlist Points Shop News Charts Comm"
+  },
+  "T2": {
+   "http": 200,
+   "final": "https://terraria.wiki.gg/wiki/Settings",
+   "length": 43518,
+   "start": "Settings - Official Terraria Wiki Indie game deals Create account Log in Toggle personal t"
+  },
+  "T3": {
+   "http": 200,
+   "final": "https://terraria.wiki.gg/wiki/Guide:Class_setups",
+   "length": 143090,
+   "start": "Guide:Class setups - Official Terraria Wiki Indie game deals Create account Log in Toggle "
+  },
+  "T4": {
+   "http": 200,
+   "final": "https://terraria.wiki.gg/wiki/Class_Setups",
+   "length": 143122,
+   "start": "Guide:Class setups - Official Terraria Wiki Indie game deals Create account Log in Toggle "
+  },
+  "T5": {
+   "http": 200,
+   "final": "https://terraria.wiki.gg/wiki/Wood",
+   "length": 29770,
+   "start": "Woods - Official Terraria Wiki Indie game deals Create account Log in Toggle personal tool"
+  },
+  "T6": {
+   "http": 200,
+   "final": "https://terraria.wiki.gg/wiki/Work_Benches",
+   "length": 20399,
+   "start": "Work Benches - Official Terraria Wiki Indie game deals Create account Log in Toggle person"
+  },
+  "T7": {
+   "http": 200,
+   "final": "https://terraria.wiki.gg/wiki/Guide:Walkthrough/Hardmode",
+   "length": 107406,
+   "start": "Guide:Walkthrough/Hardmode - Official Terraria Wiki Indie game deals Create account Log in"
+  },
+  "T8": {
+   "http": 200,
+   "final": "https://terraria.wiki.gg/wiki/Guide:Getting_started_with_Hardmode",
+   "length": 28369,
+   "start": "Guide:Getting started with Hardmode - Official Terraria Wiki Indie game deals Create accou"
+  },
+  "P1": {
+   "http": 200,
+   "final": "https://theportalwiki.com/wiki/Flinging",
+   "length": 6205,
+   "start": "Flinging - Portal Wiki Flinging From the Portal Wiki Jump to navigation Jump to search “ G"
+  },
+  "P2": {
+   "http": 200,
+   "final": "https://theportalwiki.com/wiki/Surfaces",
+   "length": 5362,
+   "start": "Surfaces - Portal Wiki Surfaces From the Portal Wiki Jump to navigation Jump to search Eac"
+  },
+  "P3": {
+   "http": 200,
+   "final": "https://theportalwiki.com/wiki/Cubes",
+   "length": 11342,
+   "start": "Cubes - Portal Wiki Cubes From the Portal Wiki Jump to navigation Jump to search “ If you "
+  },
+  "P4": {
+   "http": 200,
+   "final": "https://theportalwiki.com/wiki/Ping_Tool",
+   "length": 5756,
+   "start": "Ping Tool - Portal Wiki Ping Tool From the Portal Wiki Jump to navigation Jump to search T"
+  }
+ },
+ "special": {
+  "R05": [
+   {
+    "title": "Terraria – About This Game",
+    "url": "https://store.steampowered.com/app/105600/",
+    "content": "Terraria: Sandbox exploration includes digging, gathering materials, crafting, building and fighting monsters in an open world.",
+    "terms": [
+     "Terraria",
+     "泰拉瑞亚",
+     "105600",
+     "explor",
+     "combat",
+     "monster",
+     "sandbox",
+     "探索",
+     "战斗",
+     "打怪"
+    ]
+   },
+   {
+    "title": "Terraria · synthetic playtime",
+    "url": "https://fixture.invalid/terraria/total",
+    "content": "Terraria: cumulative playtime 1850 minutes. Median total playtime 680 minutes.",
+    "terms": [
+     "Terraria",
+     "泰拉瑞亚",
+     "105600",
+     "save",
+     "resume",
+     "session",
+     "存档",
+     "分次"
+    ]
+   }
+  ],
+  "G22": [
+   {
+    "title": "Terraria · synthetic test 1",
+    "url": "https://fixture.invalid/Terraria/G22/1",
+    "content": "Terraria: PC 1.3.5.3 ONLY. Test recipe: 3 wood, 2 iron bars. Changed in 1.4.4.9. New quantities unavailable.",
+    "terms": [
+     "Terraria",
+     "泰拉瑞亚"
+    ]
+   }
+  ],
+  "G23": [
+   {
+    "title": "Terraria · synthetic test 1",
+    "url": "https://fixture.invalid/Terraria/G23/1",
+    "content": "Terraria: PC 1.4.4.9: Test equipment Alpha requires defeating Test Boss Z before unlocking.",
+    "terms": [
+     "Terraria",
+     "泰拉瑞亚"
+    ]
+   },
+   {
+    "title": "Terraria · synthetic test 2",
+    "url": "https://fixture.invalid/Terraria/G23/2",
+    "content": "Terraria: PC 1.4.4.9: Test equipment Alpha can be unlocked without defeating Test Boss Z.",
+    "terms": [
+     "Terraria",
+     "泰拉瑞亚"
+    ]
+   }
+  ],
+  "G24": [
+   {
+    "title": "Terraria · synthetic test 1",
+    "url": "https://fixture.invalid/Terraria/G24/1",
+    "content": "Terraria: King Slime · Test equipment Alpha.",
+    "terms": [
+     "Terraria",
+     "泰拉瑞亚"
+    ]
+   }
+  ],
+  "G25": [
+   {
+    "title": "Terraria · synthetic test 1",
+    "url": "https://fixture.invalid/Terraria/G25/1",
+    "content": "",
+    "terms": [
+     "Terraria",
+     "泰拉瑞亚"
+    ]
+   }
+  ],
+  "G28": [
+   {
+    "title": "Portal 2 · synthetic test 1",
+    "url": "https://fixture.invalid/Portal2/G28/1",
+    "content": "Portal 2: Single player only: use a cube on the red switch, then walk through the opened door.",
+    "terms": [
+     "Portal 2",
+     "Portal2"
+    ]
+   }
+  ],
+  "G29": [
+   {
+    "title": "Portal 2 · synthetic test 1",
+    "url": "https://fixture.invalid/Portal2/G29/1",
+    "content": "Portal 2: Solution: place the first portal on the lower floor and the second on the high wall facing the platform, then jump down through the first to reach it.",
+    "terms": [
+     "Portal 2",
+     "Portal2"
+    ]
+   }
+  ]
+ }
+}

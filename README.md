@@ -2,6 +2,8 @@
 
 个人游戏库应用，支持 Steam 导入、游戏资料管理和个人游玩记录。
 
+[阶段三 PoC 结果与分析](docs/课程提交文件/阶段三/ELYSIUM-PoC评估.md) · [逐题证据索引](docs/课程提交文件/阶段三/README.md) · [实验执行与验收](docs/PoC实验设计/README.md)
+
 ## 项目启动
 
 安装 Docker 和 Docker Compose，在项目根目录执行：
@@ -71,8 +73,6 @@ python scripts/compare_agents.py --snapshot backend/.venv/agent-search-snapshot.
 ```powershell
 python scripts/evaluate_game_assistant.py --snapshot backend/.venv/native-agent-snapshot.json
 ```
-
-[阶段三 PoC 提交说明](docs/课程提交文件/阶段三/README.md)汇总了评估方案、实验题库和逐题记录表。上面的脚本只覆盖部分场景，完整实验步骤见[执行说明](docs/PoC实验设计/README.md)。
 
 ## 玩家画像
 

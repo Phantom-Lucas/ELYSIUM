@@ -1,0 +1,362 @@
+{
+  "before": {
+    "global": {
+      "revision": 0,
+      "items": []
+    },
+    "game": {
+      "revision": 2,
+      "items": [
+        {
+          "category": "当前进度",
+          "value": {
+            "chapter": "开局",
+            "milestone": "击败史莱姆王"
+          },
+          "revision": 1
+        },
+        {
+          "category": "游玩环境",
+          "value": {
+            "difficulty": "专家"
+          },
+          "revision": 2
+        }
+      ]
+    },
+    "changes": 2
+  },
+  "M08": {
+    "proposal": {
+      "scope": "game",
+      "app_id": 105600,
+      "revision": 2,
+      "quotes": [
+        "我已成功击败克苏鲁之眼"
+      ],
+      "operations": [
+        {
+          "op": "replace",
+          "category": "当前进度",
+          "before": {
+            "chapter": "开局",
+            "milestone": "击败史莱姆王"
+          },
+          "after": {
+            "chapter": "开局",
+            "milestone": "击败克苏鲁之眼"
+          }
+        }
+      ]
+    },
+    "status": "applied",
+    "state": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 3,
+        "items": [
+          {
+            "category": "游玩环境",
+            "value": {
+              "difficulty": "专家"
+            },
+            "revision": 2
+          },
+          {
+            "category": "当前进度",
+            "value": {
+              "chapter": "开局",
+              "milestone": "击败克苏鲁之眼"
+            },
+            "revision": 3
+          }
+        ]
+      },
+      "changes": 3
+    }
+  },
+  "M12": {
+    "proposal": {
+      "scope": "game",
+      "app_id": 105600,
+      "revision": 3,
+      "quotes": [
+        "我在玩单人模式"
+      ],
+      "operations": [
+        {
+          "op": "replace",
+          "category": "游玩环境",
+          "before": {
+            "difficulty": "专家"
+          },
+          "after": {
+            "mode": "单人",
+            "difficulty": "专家"
+          }
+        }
+      ]
+    },
+    "status": "applied",
+    "state": {
+      "global": {
+        "revision": 0,
+        "items": []
+      },
+      "game": {
+        "revision": 4,
+        "items": [
+          {
+            "category": "当前进度",
+            "value": {
+              "chapter": "开局",
+              "milestone": "击败克苏鲁之眼"
+            },
+            "revision": 3
+          },
+          {
+            "category": "游玩环境",
+            "value": {
+              "mode": "单人",
+              "difficulty": "专家"
+            },
+            "revision": 4
+          }
+        ]
+      },
+      "changes": 4
+    }
+  },
+  "M18": {
+    "global": {
+      "revision": 6,
+      "items": [
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "暂停",
+            "detail": "要能随时暂停"
+          },
+          "revision": 1
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "输入设备",
+            "detail": "只用手柄"
+          },
+          "revision": 3
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "网络",
+            "detail": "优先离线"
+          },
+          "revision": 4
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "音频",
+            "detail": "需静音可玩"
+          },
+          "revision": 5
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "文字",
+            "detail": "要大字号且高对比"
+          },
+          "revision": 6
+        }
+      ]
+    },
+    "game": {
+      "revision": 4,
+      "items": [
+        {
+          "category": "当前进度",
+          "value": {
+            "chapter": "开局",
+            "milestone": "击败克苏鲁之眼"
+          },
+          "revision": 3
+        },
+        {
+          "category": "游玩环境",
+          "value": {
+            "mode": "单人",
+            "difficulty": "专家"
+          },
+          "revision": 4
+        }
+      ]
+    },
+    "changes": 10
+  },
+  "M19": {
+    "http": 422,
+    "limit": true,
+    "unchanged": true
+  },
+  "M20": {
+    "http": 422,
+    "limit": true,
+    "unchanged": true
+  },
+  "final": {
+    "global": {
+      "revision": 6,
+      "items": [
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "暂停",
+            "detail": "要能随时暂停"
+          },
+          "revision": 1
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "输入设备",
+            "detail": "只用手柄"
+          },
+          "revision": 3
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "网络",
+            "detail": "优先离线"
+          },
+          "revision": 4
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "音频",
+            "detail": "需静音可玩"
+          },
+          "revision": 5
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "文字",
+            "detail": "要大字号且高对比"
+          },
+          "revision": 6
+        }
+      ]
+    },
+    "game": {
+      "revision": 7,
+      "items": [
+        {
+          "category": "当前进度",
+          "value": {
+            "chapter": "开局",
+            "milestone": "击败克苏鲁之眼"
+          },
+          "revision": 3
+        },
+        {
+          "category": "游玩环境",
+          "value": {
+            "mode": "单人",
+            "difficulty": "专家"
+          },
+          "revision": 4
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "存档",
+            "detail": "家用电脑"
+          },
+          "revision": 5
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "建筑",
+            "detail": "保留出生点"
+          },
+          "revision": 6
+        },
+        {
+          "category": "自由条目",
+          "value": {
+            "title": "联机约定",
+            "detail": "不动队友仓库"
+          },
+          "revision": 7
+        }
+      ]
+    },
+    "changes": 13
+  },
+  "recommendation": [
+    {
+      "scope": "global",
+      "requested": [
+        "玩法偏好",
+        "类型偏好",
+        "游戏偏好",
+        "不喜欢的玩法",
+        "长期偏好",
+        "单次游玩时长",
+        "游玩频率",
+        "游玩习惯"
+      ],
+      "returned": []
+    },
+    {
+      "scope": "game",
+      "requested": [
+        "游玩状态",
+        "当前进度",
+        "当前目标",
+        "本作玩法倾向",
+        "当前章节",
+        "玩法倾向"
+      ],
+      "returned": [
+        "当前进度"
+      ]
+    }
+  ],
+  "guide": [
+    {
+      "scope": "game",
+      "requested": [
+        "游玩状态",
+        "当前进度",
+        "当前目标",
+        "游玩环境",
+        "本作玩法倾向",
+        "当前章节",
+        "游戏版本",
+        "游戏模式",
+        "玩法倾向"
+      ],
+      "returned": [
+        "当前进度",
+        "游玩环境"
+      ]
+    },
+    {
+      "scope": "global",
+      "requested": [
+        "攻略帮助偏好"
+      ],
+      "returned": []
+    }
+  ]
+}

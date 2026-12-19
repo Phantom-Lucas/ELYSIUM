@@ -1,0 +1,51 @@
+{
+  "p1": {
+    "calls": 24,
+    "median_seconds": 0.414,
+    "input": 20065,
+    "hit": 14720,
+    "output": 660,
+    "peak": 0.0165588
+  },
+  "p2": {
+    "calls": 24,
+    "median_seconds": 0.4705,
+    "input": 20569,
+    "hit": 14720,
+    "output": 656,
+    "peak": 0.0175348
+  },
+  "pairs": {
+    "calls": 42,
+    "median_seconds": 0.789,
+    "input": 47583,
+    "hit": 29696,
+    "output": 5248,
+    "peak": 0.07894584
+  },
+  "pairs2": {
+    "calls": 45,
+    "median_seconds": 0.657,
+    "input": 53548,
+    "hit": 34048,
+    "output": 6657,
+    "peak": 0.09361792
+  },
+  "pairs3": {
+    "calls": 47,
+    "median_seconds": 0.663,
+    "input": 55991,
+    "hit": 36864,
+    "output": 7579,
+    "peak": 0.10036056
+  },
+  "total": {
+    "calls": 182,
+    "peak": 0.30701792,
+    "ledger": [
+      2327,
+      9.66049524,
+      0.408806
+    ]
+  }
+}

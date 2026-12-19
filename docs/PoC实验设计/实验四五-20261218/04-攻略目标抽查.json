@@ -1,0 +1,40 @@
+[
+  {
+    "use_saved_goal": false,
+    "stored": {
+      "revision": 2,
+      "items": [
+        {
+          "category": "当前目标",
+          "value": "准备双子魔眼",
+          "revision": 1
+        },
+        {
+          "category": "当前进度",
+          "value": "已击败毁灭者",
+          "revision": 2
+        }
+      ]
+    },
+    "current_goal": null
+  },
+  {
+    "use_saved_goal": true,
+    "stored": {
+      "revision": 2,
+      "items": [
+        {
+          "category": "当前目标",
+          "value": "准备双子魔眼",
+          "revision": 1
+        },
+        {
+          "category": "当前进度",
+          "value": "已击败毁灭者",
+          "revision": 2
+        }
+      ]
+    },
+    "current_goal": "准备双子魔眼"
+  }
+]

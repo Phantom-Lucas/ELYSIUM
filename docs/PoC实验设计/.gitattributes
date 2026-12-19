@@ -1,0 +1,7 @@
+# Preserve byte-level hashes for frozen experimental evidence.
+*-20*/**/*.json -text whitespace=cr-at-eol,blank-at-eof,blank-at-eol,space-before-tab
+*-20*/**/*.jsonl -text whitespace=cr-at-eol,blank-at-eof,blank-at-eol,space-before-tab
+*-20*/**/*.csv -text whitespace=cr-at-eol,blank-at-eof,blank-at-eol,space-before-tab
+*-20*/**/*.html -text whitespace=cr-at-eol,blank-at-eof,blank-at-eol,space-before-tab
+# Unified diffs require a space on empty context lines.
+*-20*/**/*.patch -text -whitespace

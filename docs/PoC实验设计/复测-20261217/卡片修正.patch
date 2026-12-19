@@ -1,0 +1,63 @@
+--- a/backend/app/integrations/tool_agent.py
++++ b/backend/app/integrations/tool_agent.py
+@@ -944,9 +944,10 @@
+             await write_recommendation_cards(self.presentation_model, context, result, research_question)
+             for candidate in result.candidates:
+                 if candidate.fit == "partial" and candidate.card_copy and candidate.limitations:
+-                    # Presentation must not silently drop the reviewed shortfall.
++                    # Preserve the writer's natural wording unless it loses the
++                    # caution or the explicit duration checked by the server.
+                     gap = candidate.limitations[0]
+-                    if len(gap) <= 60:
++                    if len(gap) <= 60 and (not candidate.card_copy.caution or (minutes and f"{minutes} 分钟" in gap)):
+                         candidate.card_copy.caution = gap
+         yield self.event(result)
+ 
+@@ -1076,7 +1077,7 @@
+                     continue
+                 limitations = ["目前只核实了公开游戏资料，能否满足你的全部要求还有待确认"]
+                 if minutes:
+-                    limitations.append(f"单次游玩可否在 {minutes} 分钟内结束尚未核实")
++                    limitations.insert(0, f"单次游玩可否在 {minutes} 分钟内结束尚未核实")
+                 standby = GroundedPick(games[pick.game], "这款游戏有可读的玩法资料，匹配程度还需核实。", limitations, evidence, "partial")
+                 if candidate := await self.build_candidate(toolbox, standby, 1):
+                     chosen.append(candidate)
+--- a/backend/app/integrations/agent_policy.py
++++ b/backend/app/integrations/agent_policy.py
+@@ -45,21 +45,25 @@
+ 
+ 
+ _REJECT = re.compile(
+-    r"(?:不要|不需要|不用|别|无需|不接受|不考虑)(?:再|给我|给|提供|推荐|推|任何|给出|列出|看)*"
+-    r"(?:其[他它](?:的)?(?:推荐|游戏|方案|选择|选项|备选|$|[，。！,!.])|别的|备选|替代|候补|不符合|不满足|部分匹配)|"
++    r"(?:不要|不需要|不用|别|无需|不接受|不考虑|不可以)(?:再|给我|给|提供|推荐|推|任何|给出|列出|看)*"
++    r"(?:其[他它](?:的)?(?:推荐|游戏|方案|选择|选项|备选|了|$|[，。！,!.])|别的|备选|替代|候补|不符合|不满足|部分匹配)|"
+     r"(?:备选|替代|其他推荐|其它推荐|其他游戏)(?:都|就)?(?:不要|不用|不需要|别推)|"
+-    r"(?:不符合|不满足|没(?:有)?(?:完全)?匹配|未确认|无法确认|不确定).{0,12}(?:别推|别推荐|不要推荐|不用推荐|不要给|就不推)|"
+-    r"(?:只要|仅要|只推荐|只推|只接受|仅推荐|仅限)(?:有资料|有证据|已经|已|能|可|完全|严格|全部|明确)*(?:确认|证实|验证|满足|符合|匹配)|"
++    r"(?:不符合|不满足|没(?:有)?(?:完全)?(?:匹配|符合|合适|满足)|未确认|无法确认|没法确认|不确定)"
++    r"[^，。！？,!?]{0,12}[，,]?(?:那|就)?(?:别推|别推荐|不要推荐|不用推荐|不要给|不推|算了)|"
++    r"(?:只要|仅要|只推荐|只推|只接受|仅推荐|仅限)(?:有资料|有证据|已经|已|能|可|完全|严格|全部|明确)*"
++    r"(?:确认|证实|验证|满足|符合|匹配)(?!一部分|部分|一个|其一)|"
+     r"\b(?:no alternatives?|no fallbacks?|exact matches only|only verified)\b", re.I,
+ )
+-_ACCEPT = re.compile(r"(?:备选|替代|不满足|不符合|不确定|部分匹配).{0,10}(?:也行|也可以|可以给|也推荐|也请推荐|也能接受)|可以给备选")
++_ACCEPT = re.compile(
++    r"(?:备选|替代|不满足|不符合|不确定|部分匹配)[^，。！？,!?]{0,10}(?:也行|也可以|可以给|也推荐|也请推荐|也能接受)|"
++    r"(?<!不)(?:可以|允许|接受)(?:给我|给|推荐)?(?:备选|替代|其他推荐)|\balternatives? (?:are )?(?:ok|welcome)\b", re.I,
++)
+ 
+ 
+ def allow_alternatives(message: str, previous: bool = True) -> bool:
+     """Only an explicit decision changes the policy on a replacement turn."""
+-    compact = re.sub(r"\s+", "", message)
+-    if _ACCEPT.search(compact):
+-        return True
+-    if _REJECT.search(message) or _REJECT.search(compact):
+-        return False
+-    return previous
++    # Keep English word boundaries, but ignore spacing between Chinese words.
++    text = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", message)
++    decisions = [(m.start(), allowed) for rule, allowed in ((_REJECT, False), (_ACCEPT, True))
++                 for m in rule.finditer(text)]
++    return max(decisions, default=(-1, previous))[1]

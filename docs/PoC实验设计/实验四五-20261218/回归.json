@@ -1,0 +1,15 @@
+{
+  "counts": {
+    "tests": "87",
+    "failures": "1",
+    "errors": "0",
+    "skipped": "0",
+    "time": "56.232"
+  },
+  "failures": [
+    {
+      "test": "test_guide_profile_review_auto_apply_history_and_scope",
+      "error": "AssertionError: assert None == '准备双子魔眼'"
+    }
+  ]
+}

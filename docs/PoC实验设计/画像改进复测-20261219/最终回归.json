@@ -1,0 +1,47 @@
+{
+  "原默认": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 9,
+    "repeated": 0
+  },
+  "原模型提案": {
+    "tp": 11,
+    "fp": 1,
+    "fn": 4,
+    "repeated": 0
+  },
+  "旧答新程序": {
+    "tp": 15,
+    "fp": 0,
+    "fn": 0,
+    "repeated": 0
+  },
+  "新模型原答": {
+    "tp": 15,
+    "fp": 0,
+    "fn": 0,
+    "repeated": 1
+  },
+  "新默认": {
+    "tp": 15,
+    "fp": 0,
+    "fn": 0,
+    "repeated": 0
+  },
+  "usage": {
+    "input": 20569,
+    "hit": 14720,
+    "output": 656,
+    "peak": 0.0175348
+  },
+  "tests": {
+    "counts": {
+      "tests": 323,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "failures": []
+  }
+}

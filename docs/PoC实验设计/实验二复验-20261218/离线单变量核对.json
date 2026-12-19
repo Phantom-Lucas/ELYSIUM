@@ -1,0 +1,42 @@
+[
+  {
+    "case": "G13",
+    "override": {},
+    "request_depth": "hint",
+    "stop": "为了把提示限制在当前进度内，请告诉我你到了哪一关或哪一阶段。",
+    "depth": null,
+    "general_hint_only": null,
+    "requires_sources": null
+  },
+  {
+    "case": "G13",
+    "override": {
+      "requires_sources": false
+    },
+    "request_depth": "hint",
+    "stop": null,
+    "depth": "hint",
+    "general_hint_only": true,
+    "requires_sources": false
+  },
+  {
+    "case": "G10",
+    "override": {},
+    "request_depth": "detailed",
+    "stop": null,
+    "depth": "hint",
+    "general_hint_only": false,
+    "requires_sources": true
+  },
+  {
+    "case": "G10",
+    "override": {
+      "direction_only": false
+    },
+    "request_depth": "detailed",
+    "stop": null,
+    "depth": "detailed",
+    "general_hint_only": false,
+    "requires_sources": true
+  }
+]
