@@ -47,10 +47,11 @@ class ChatCompletionModel:
                 if not isinstance(result, dict):
                     raise TypeError("The model must return a JSON object")
                 return result
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
             code = "GUIDE_MODEL_UNAVAILABLE" if self.guide else "RECOMMENDATION_MODEL_UNAVAILABLE"
             label = "攻略" if self.guide else "推荐"
-            raise AppError(503, code, f"{label}模型暂时无法返回有效结果", retryable=True) from None
+            reason = "transport" if isinstance(exc, httpx.HTTPError) else "invalid_response"
+            raise AppError(503, code, f"{label}模型暂时无法返回有效结果", retryable=True, reason=reason) from None
 
 
 RecommendationModel = ChatCompletionModel

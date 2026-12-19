@@ -10,9 +10,19 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 
-from . import accounts, conversations, game_metadata_routes, library, library_analysis_routes, personal_info, privacy, steam_routes
+from . import (
+    accounts,
+    conversations,
+    game_metadata_routes,
+    library,
+    library_analysis_routes,
+    personal_info,
+    privacy,
+    steam_routes,
+)
 from .core import AppError, Database, Settings, now, uid
 from .game_metadata import GameMetadataService
+from .integrations.recommendation_clients import ChatCompletionModel
 from .integrations.unimplemented import Providers
 from .library_analysis import LibraryAnalysisService
 from .models import (
@@ -29,8 +39,9 @@ from .models import (
     User,
 )
 from .observability import event_logger
-from .security import RateLimiter, password_hasher, validate_csrf
+from .personal_records import StoredPersonalInfo
 from .schemas import ErrorResponse
+from .security import RateLimiter, password_hasher, validate_csrf
 from .steam import (
     DEMO_GAMES,
     DEMO_REFERENCE_GAMES,
@@ -41,7 +52,6 @@ from .steam import (
     merge_import,
 )
 from .tasks import Runtime
-from .personal_records import StoredPersonalInfo
 
 
 def create_app(settings: Settings | None = None, providers: Providers | None = None, steam=None) -> FastAPI:
@@ -123,6 +133,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
     app.state.library_analysis = LibraryAnalysisService(db, app.state.runtime, settings)
     app.state.game_metadata = GameMetadataService(db, settings)
     app.state.providers = providers or Providers()
+    app.state.profile_model = ChatCompletionModel(settings, timeout_seconds=5)
     if providers is None:
         from .integrations.tool_agent import ToolAgent
 

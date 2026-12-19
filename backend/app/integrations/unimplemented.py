@@ -31,3 +31,10 @@ class Providers:
     # None selects the application's built-in persistent personal record service.
     personal_info: object | None = None
     outside_recommendation: object | None = None
+
+    def for_turn(self, kind: str, scope: str | None):
+        if kind == "guide":
+            return self.guide
+        if scope == "allow_outside" and self.outside_recommendation is not None:
+            return self.outside_recommendation
+        return self.recommendation

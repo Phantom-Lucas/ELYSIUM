@@ -81,6 +81,7 @@ export interface GuideAnswer {
   game_version: string | null;
   mode: string | null;
   partial: boolean;
+  partial_reason?: string | null;
 }
 export interface AgentResult {
   kind: "clarification" | "answer" | "recommendation_batch";

@@ -9341,6 +9341,18 @@
             "type": "boolean",
             "title": "Partial",
             "default": false
+          },
+          "partial_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 650
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partial Reason"
           }
         },
         "additionalProperties": false,

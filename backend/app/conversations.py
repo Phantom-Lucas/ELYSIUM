@@ -316,9 +316,10 @@ async def turn(
         if previous.input_digest != fingerprint:
             raise AppError(409, "IDEMPOTENCY_CONFLICT", "相同请求编号包含不同输入")
         return request_payload(previous)
-    provider = getattr(
-        request.app.state.providers, "recommendation" if chat.kind == "recommendation" else "guide"
-    )
+    runtime = request.app.state.runtime
+    state = runtime.states.get(chat.id, {}) if chat.retention == "session" else chat.state_json
+    scope = body.conditions.scope if body.conditions else state.get("scope")
+    provider = request.app.state.providers.for_turn(chat.kind, scope)
     if not provider.available:
         unavailable("recommendation_agent" if chat.kind == "recommendation" else "guide_agent")
     if not actor.user.ai_context_consent:
@@ -330,7 +331,6 @@ async def turn(
     )
     if body.action not in allowed:
         raise AppError(422, "INVALID_ACTION", "操作与会话类型不匹配")
-    runtime = request.app.state.runtime
     if chat.retention == "session" and chat.id not in runtime.states:
         raise AppError(410, "CONTEXT_EXPIRED", "临时会话已失效")
     request.app.state.limiter.check(f"generate:{actor.user.id}", 20, 86400)
